@@ -2,8 +2,8 @@
 
 [![.NET](https://img.shields.io/badge/.NET-10-512BD4)](https://dotnet.microsoft.com/)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64-0078D6)](#系统要求)
-[![Version](https://img.shields.io/badge/version-1.0.1-success)](#版本)
-[![Tests](https://img.shields.io/badge/tests-170%20passed-brightgreen)](#构建与测试)
+[![Version](https://img.shields.io/badge/version-1.1.0-success)](#版本)
+[![Tests](https://img.shields.io/badge/tests-219%20passed-brightgreen)](#构建与测试)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 只读的二进制结构解析工作台：把容器/分块型文件切成结构树，展示字段、Hex 与解析报告。
@@ -45,19 +45,23 @@ tree, inspect fields and hex, and export a diagnostic report.*
 - **故障分析报告**：导出带偏移、字段与诊断的文本报告；Hex 固定首尾各 128 KiB。
 - **诊断而非校验**：解析失败返回**部分结果 + 诊断**，不中断、不丢失已解析内容。
 - **统计视图**：块数量、类型分布与大小汇总。
+- **C2PA 溯源**：PNG `caBX` 块解析为 JUMBF box 树，并给出 CBOR 内容摘要。
+- **可执行映像结构**：EXE/DLL 显示节表和 `.rsrc` 资源目录，节内容保持原始字节。
 - **可配置读取上限**：`ParseLimits` 为唯一默认来源，可用 exe 旁的 JSON 局部覆盖。
 
 ## 支持的格式
 
 | 类别 | 格式 |
 |---|---|
-| 容器/分块 | ISOBMFF、RIFF、EBML、FLV、ASF、Ogg、FLAC |
+| 容器/分块 | ISOBMFF、RIFF、EBML、FLV、ASF、Ogg、FLAC、CRI USM（Sofdec2） |
 | 图像 | PNG / APNG、JPEG、PSD / PSB |
-| 音频/媒体 | MIDI |
+| 音频/媒体 | MIDI、MP3（MPEG Audio Layer III） |
 | 三维/资源 | FBX、Blender（无压缩） |
 | 序列化 | Protocol Buffers、Minecraft NBT（无压缩） |
+| 可执行映像 | PE/COFF（EXE / DLL）、`.rsrc` 资源目录 |
+| 模型权重 | GGUF（GGML Universal File） |
 | 其他 | Raw（无结构回退） |
-| 内嵌元数据 | EXIF、ID3v2、ICC、8BIM |
+| 内嵌元数据 | EXIF、ID3v2、ICC、8BIM、JUMBF / C2PA（PNG `caBX`） |
 
 未知块不会猜测：一律显示为显式 `Unparsed` 节点并保留 raw 前缀。
 
@@ -74,11 +78,11 @@ tree, inspect fields and hex, and export a diagnostic report.*
 1. 从 [Releases](../../releases) 下载两个附件，放在同一目录：
 
    ```text
-   UniversalParser_1.0.1.exe                 Windows x64，单文件，framework-dependent
+   UniversalParser_1.1.0.exe                 Windows x64，单文件，framework-dependent
    universalparser.limits.example.json       可选限制配置示例
    ```
 
-2. 双击 `UniversalParser_1.0.1.exe` 启动。
+2. 双击 `UniversalParser_1.1.0.exe` 启动。
 3. 打开文件后，在左侧结构树中选择节点，右侧查看字段与 Hex。
 
 ## 配置
@@ -90,7 +94,7 @@ tree, inspect fields and hex, and export a diagnostic report.*
 {
   "maxStringBytes": 4194304,
   "maxBlobBytes": 268435456,
-  "maxDataLines": 10000
+  "maxDataLines": 100000
 }
 ```
 
@@ -110,7 +114,7 @@ dotnet format UniversalParser.sln --verify-no-changes
 ```
 
 当前状态：`dotnet build` 0 warning / 0 error（含 `AnalysisLevel=latest-all`），
-`dotnet test` **170 passed**。
+`dotnet test` **219 passed**。
 
 发布：
 
@@ -190,6 +194,7 @@ fixtures/                    临时真实样本（验证后删除，自动化测
 |---|---|---|
 | 1.0.0 | 2026-11-18 | Phase 8 收尾；文档压缩/归档；单文件 framework-dependent 发布到 `dist/` |
 | 1.0.1 | 2026-11-19 | issue#1 代码质量维护：文本规则统一、共享工具、`FrozenDictionary`、Protobuf 预览；[GitHub Release](https://github.com/capacitor1/UniversalParser/releases/tag/v1.0.1) 已发布 |
+| 1.1.0 | 2026-12-21 | PNG `caBX` C2PA/JUMBF 解析（box 树 + CBOR 摘要）；新增 MP3、CRI USM（Sofdec2）、GGUF 与 PE/COFF（EXE/DLL）原始解析；移除“数据未解码”类 Note，改为统一的 `<UnparsedLength>` / `<PayloadLength>` 说明 |
 
 ## 许可证
 

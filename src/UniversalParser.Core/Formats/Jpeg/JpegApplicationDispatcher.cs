@@ -65,14 +65,6 @@ internal static class JpegApplicationDispatcher
                     $"The APP identifier exceeds the {context.Limits.MaxStringBytes}-byte string limit.",
                     identifier.Range);
             }
-            else
-            {
-                // Some APPn segments (for example APP12 picture info) do not carry a
-                // null-terminated namespace at all, so an unterminated prefix is informational.
-                fields.Note(
-                    "The APP payload has no NUL-terminated identifier; the segment is kept unparsed.",
-                    payload);
-            }
 
             KeepUnparsed(fields, payload);
             return;

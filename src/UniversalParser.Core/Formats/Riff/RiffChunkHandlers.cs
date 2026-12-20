@@ -748,7 +748,6 @@ internal static class RiffChunkHandlers
 
         context.Fields.Raw("dwNumObjects", RiffRead.UInt32(data, 0, context.Endian), context.Range(0, 4));
         context.AddUnparsedPayloadNote(4);
-        context.Fields.Note("HIRC object records are not decoded in this build.", context.Layout.PayloadRange);
         context.AddTruncationWarning();
     }
 

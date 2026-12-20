@@ -494,7 +494,8 @@ internal sealed class PhotoshopImageResources
                 break;
             case >= 2000 and <= 2997:
                 _fields.Derived($"<{prefix}PathRecordCount>", data.Remaining / 26, data.CurrentRange);
-                _fields.Note("Path point records are not interpreted.", data.CurrentRange);
+                _fields.Derived($"<{prefix}UnparsedLength>", data.Remaining, data.CurrentRange);
+                data.SkipRemaining();
                 break;
             case 2999:
                 _ = PascalString(data, prefix + "Name of clipping path");
@@ -507,6 +508,8 @@ internal sealed class PhotoshopImageResources
                     && UInt16(data, prefix + "Bleed width scale", out _);
                 break;
             default:
+                // Resource ID is not in the documented list, so the payload layout is unknown.
+                _fields.Derived($"<{prefix}UnparsedLength>", data.Remaining, data.CurrentRange);
                 _fields.Note(
                     $"{prefix.TrimEnd('.')} {ResourceName(id)} payload is not interpreted.",
                     data.CurrentRange);
@@ -589,7 +592,7 @@ internal sealed class PhotoshopImageResources
 
         if (data.Remaining > 0)
         {
-            _fields.Note("Remaining guide records are available in Hex.", data.CurrentRange);
+            _fields.Derived($"<{prefix}UnparsedLength>", data.Remaining, data.CurrentRange);
         }
     }
 
@@ -608,7 +611,6 @@ internal sealed class PhotoshopImageResources
         }
 
         _fields.Derived($"<{prefix}ThumbnailByteLength>", data.Remaining, data.CurrentRange);
-        _fields.Note("Thumbnail image bytes are not decoded.", data.CurrentRange);
         data.SkipRemaining();
     }
 
@@ -704,14 +706,15 @@ internal sealed class PhotoshopImageResources
         {
             _ = UInt32(data, prefix + "Descriptor version", out _);
             _fields.Derived($"<{prefix}DescriptorLength>", data.Remaining, data.CurrentRange);
-            _fields.Note("The slices descriptor is not interpreted.", data.CurrentRange);
             data.SkipRemaining();
             return;
         }
 
         if (version != 6)
         {
+            _fields.Derived($"<{prefix}UnparsedLength>", data.Remaining, data.CurrentRange);
             _fields.Note($"Slices version {version} is not interpreted.", data.CurrentRange);
+            data.SkipRemaining();
             return;
         }
 
@@ -719,7 +722,6 @@ internal sealed class PhotoshopImageResources
         _ = UnicodeString(data, prefix + "Group name");
         _ = UInt32(data, prefix + "Number of slices", out _);
         _fields.Derived($"<{prefix}SliceRecordsLength>", data.Remaining, data.CurrentRange);
-        _fields.Note("Slice records are not interpreted.", data.CurrentRange);
         data.SkipRemaining();
     }
 
@@ -838,7 +840,6 @@ internal sealed class PhotoshopImageResources
         }
 
         _fields.Derived($"<{prefix}ColorSamplerRecordsLength>", data.Remaining, data.CurrentRange);
-        _fields.Note("Color sampler records are not interpreted.", data.CurrentRange);
         data.SkipRemaining();
     }
 
@@ -848,7 +849,6 @@ internal sealed class PhotoshopImageResources
         // descriptor version; its opaque body stays visible as a prefix in Hex.
         _ = UInt32(data, prefix + "Descriptor version", out _);
         _fields.Derived($"<{prefix}DescriptorLength>", data.Remaining, data.CurrentRange);
-        _fields.Note("The descriptor structure is not interpreted.", data.CurrentRange);
         data.SkipRemaining();
     }
 
@@ -860,6 +860,7 @@ internal sealed class PhotoshopImageResources
             && (header.SequenceEqual("II*\0"u8) || header.SequenceEqual("MM\0*"u8));
         if (!isTiff)
         {
+            _fields.Derived($"<{prefix}UnparsedLength>", data.Remaining, data.CurrentRange);
             _fields.Note(
                 "The EXIF resource does not start with a TIFF header; it is kept unparsed.",
                 data.CurrentRange);

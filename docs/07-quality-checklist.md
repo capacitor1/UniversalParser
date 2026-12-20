@@ -1,6 +1,6 @@
 # 07 — 质量检查与发布清单
 
-> 适用于 v1.0.1。剩余限制见 `01-open-issues.md`；格式细节见 `08-format-notes.md`。
+> 适用于 v1.1.0。剩余限制见 `01-open-issues.md`；格式细节见 `08-format-notes.md`。
 
 ---
 
@@ -15,6 +15,8 @@
 - [x] `MaxStringBytes`/`MaxBlobBytes`/`MaxDataLines` 只约束单次读取
 - [x] 探测与长时间读取使用固定 512 KiB 阈值，不阻断执行（D-037）
 - [x] 无深度/子节点数/总节点数/解析时长限制（D-032）
+- [x] 已知内容按设计不解码时只给派生长度条目，不写“未解码”Note；未知内容保留 Note（D-045）
+- [x] 无格式私有软上限：表格行、CBOR 标量、JUMBF box 完整输出（D-048）
 - [x] 报告无总预算；Fields/Structure 完整；Hex 固定首尾各 128 KiB（D-034）
 - [x] Raw 完整范围流式导出，不因大小拒绝；短读/提前 EOF/取消有回归
 - [x] 取消令牌贯穿探测、解析、节点解析、导出
@@ -60,7 +62,7 @@
 | FLV | 稳定 | `PreviousTagSize`、AMF0/AMF3、Enhanced FLV、CodecID 12、Multitrack |
 | ASF | 稳定 | GUID object 树、GUID `{}`、Data Packets 单一 `Unparsed` |
 | FBX | 稳定 | 32/64 位 record、全部类型、deflate 不解压、footer framing |
-| PNG | 稳定 | chunk/CRC、文本、APNG、`cICP`/`mDCV`/`cLLI`、颜色语义、`iCCP` |
+| PNG | 稳定 | chunk/CRC、文本、APNG、`cICP`/`mDCV`/`cLLI`、颜色语义、`iCCP`、`caBX` JUMBF/C2PA |
 | JPEG | 稳定 | Identifier 分派；Exif/XMP/8BIM/单段 ICC；其它 APP `Unparsed` |
 | ISOBMFF | 稳定 | 32/64 位 size、`size == 0`、`uuid`、sample entry、分片、HEIF |
 | MIDI | 稳定 | MThd/MTrk、逐事件、running status、SysEx、meta |
@@ -70,6 +72,10 @@
 | Blender | 稳定（无压缩） | 头/块头、DNA1/GLOB/TEST/ENDB；其余 `Unparsed` |
 | Protobuf | 稳定（启发式） | 无 `.proto`；wire 字段；文本/消息/字节分类 |
 | NBT | 稳定（无压缩） | 12 种 tag；名称/索引在右侧视图；压缩/MCA 按 Raw |
+| MP3 | 稳定 | ID3v2/ID3v1/APEv2 边界；逐帧头；Xing/Info/VBRI；payload 不解码 |
+| USM | 稳定 | CRID + 流块序列；@UTF 表；基本流不解码 |
+| GGUF | 稳定 | Header + metadata + tensor info + TensorData；权重不解码 |
+| PE | 稳定 | 头链 + 节表 + 各节原始字节 + overlay；`.rsrc` 目录树；节内容不解码；仅 `MZ` 时只解析 DOS 头 |
 
 ## 5. 性能与安全
 
@@ -86,7 +92,7 @@
 ## 6. 发布
 
 - [x] `dotnet build UniversalParser.sln`：0 warning / 0 error
-- [x] `dotnet test UniversalParser.sln`：170 passed
+- [x] `dotnet test UniversalParser.sln`：219 passed
 - [x] `AnalysisLevel=latest-all` 下 0 warning；仅对契约/框架所有权的规则做有理由抑制
 - [x] App 启用 `RollForward=LatestMajor`
 - [x] `dotnet format --verify-no-changes`
@@ -99,6 +105,7 @@
 - [x] `v1.0.1` GitHub Release 两个附件与本地 `dist/` 的大小、SHA-256 一致
 - [x] `dist/UniversalParser_1.0.1.exe` 启动验证通过（进程状态、窗口标题、文件版本；不截图）
 - [x] 源码与 `v1.0.1` 标签已推送；Issue #1 正文保留、处理范围以评论记录，状态为 `closed/completed`
+- [ ] v1.1.0 本地构建/测试/格式验证；未提交、未发布 GitHub。
 
 发布命令：
 

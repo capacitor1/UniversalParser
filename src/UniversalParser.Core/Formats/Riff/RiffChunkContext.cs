@@ -64,6 +64,10 @@ internal sealed class RiffChunkContext
         return buffer;
     }
 
+    /// <summary>
+    /// Reports the payload bytes that a known chunk handler deliberately did not interpret. The
+    /// derived length keeps the unparsed range visible without claiming the bytes are unknown.
+    /// </summary>
     public void AddUnparsedPayloadNote(long parsedBytes)
     {
         var remaining = PayloadLength - parsedBytes;

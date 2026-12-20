@@ -44,6 +44,7 @@ internal static class PngConstants
         ["fcTL"] = "FrameControl",
         ["fdAT"] = "FrameData",
         ["oFFs"] = "ImageOffset",
+        ["caBX"] = "C2paManifestStore",
     }.ToFrozenDictionary();
 
     public static bool IsKnown(string chunkType) => Names.ContainsKey(chunkType);

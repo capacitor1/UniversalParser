@@ -195,10 +195,6 @@ internal static class PsdNodeParser
         }
 
         fields.Derived("<DataLength>", Math.Min(length, reader.Remaining), reader.CurrentRange);
-        if (length > 0)
-        {
-            fields.Note("Color mode data bytes are not interpreted; they remain available in Hex.", reader.CurrentRange);
-        }
 
         SkipRemaining(reader, fields);
         return Result(node, fields);
@@ -390,7 +386,7 @@ internal static class PsdNodeParser
 
         if (size >= 20)
         {
-            fields.Note("Mask parameters and real-mask fields are not interpreted.", reader.CurrentRange);
+            fields.Derived("<UnparsedLength>", reader.Remaining, reader.CurrentRange);
         }
 
         SkipRemaining(reader, fields);
@@ -407,10 +403,6 @@ internal static class PsdNodeParser
         }
 
         fields.Derived("<DataLength>", Math.Min(length, reader.Remaining), reader.CurrentRange);
-        if (length > 0)
-        {
-            fields.Note("Blending range pairs are not interpreted.", reader.CurrentRange);
-        }
 
         SkipRemaining(reader, fields);
         return Result(node, fields);
@@ -548,6 +540,8 @@ internal static class PsdNodeParser
         }
         else
         {
+            // Unknown additional-layer key: the payload really is unidentified data.
+            fields.Derived("<UnparsedLength>", reader.Remaining, reader.CurrentRange);
             fields.Note(
                 $"Additional layer information '{PsdConstants.FormatAdditionalInfoKey(key)}' is not interpreted.",
                 reader.CurrentRange);
@@ -558,7 +552,7 @@ internal static class PsdNodeParser
     {
         var fields = context.CreateFieldList();
         fields.Derived("<ChannelCount>", node.Children.Length, node.Range);
-        fields.Note("Each channel data record is a child node; pixel bytes are not decoded.", node.Range);
+        fields.Derived("<PayloadLength>", node.Range.Length, node.Range);
         return Result(node, fields);
     }
 
@@ -566,21 +560,9 @@ internal static class PsdNodeParser
     {
         var fields = context.CreateFieldList();
         var reader = Reader(context, node);
-        if (UInt16(reader, fields, "Compression", out var compression, PsdConstants.FormatCompression))
+        if (UInt16(reader, fields, "Compression", out _, PsdConstants.FormatCompression))
         {
             fields.Derived("<DataLength>", reader.Remaining, reader.CurrentRange);
-            if (compression == 1)
-            {
-                fields.Note("RLE row byte counts and PackBits data are not interpreted.", reader.CurrentRange);
-            }
-            else if (compression is 2 or 3)
-            {
-                fields.Note("ZIP-compressed channel data is not interpreted.", reader.CurrentRange);
-            }
-            else
-            {
-                fields.Note("Raw channel pixel data is not interpreted.", reader.CurrentRange);
-            }
         }
 
         SkipRemaining(reader, fields);
@@ -631,21 +613,9 @@ internal static class PsdNodeParser
     {
         var fields = context.CreateFieldList();
         var reader = Reader(context, node);
-        if (UInt16(reader, fields, "Compression method", out var compression, PsdConstants.FormatCompression))
+        if (UInt16(reader, fields, "Compression method", out _, PsdConstants.FormatCompression))
         {
             fields.Derived("<DataLength>", reader.Remaining, reader.CurrentRange);
-            if (compression == 1)
-            {
-                fields.Note("RLE row byte counts and PackBits data are not interpreted.", reader.CurrentRange);
-            }
-            else if (compression is 2 or 3)
-            {
-                fields.Note("ZIP-compressed image data is not interpreted.", reader.CurrentRange);
-            }
-            else
-            {
-                fields.Note("Raw planar image data is not interpreted.", reader.CurrentRange);
-            }
         }
 
         SkipRemaining(reader, fields);

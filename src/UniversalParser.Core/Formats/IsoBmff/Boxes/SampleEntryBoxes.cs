@@ -145,7 +145,7 @@ internal static class SampleEntryBoxes
                 ParseMetadata(context, data, fields, prefix, entryType);
                 break;
             case EntryKind.Hint:
-                fields.Note("Hint sample entry body is not decoded.", data.CurrentRange);
+                fields.Derived(string.Create(CultureInfo.InvariantCulture, $"{prefix}<payload_length>"), data.Remaining, data.CurrentRange);
                 break;
             default:
                 var raw = data.ReadRemainingPrefix(32, out var length, out _);
@@ -433,7 +433,8 @@ internal static class SampleEntryBoxes
                     IsoBmffFormatting.Display(IsoBmffFieldHelpers.ReadCString(data, context.Limits.MaxStringBytes)));
                 break;
             default:
-                fields.Note("Vendor metadata sample entry; the payload is not decoded.", data.CurrentRange);
+                // Vendor-defined metadata sample entry: the body layout is private.
+                fields.Derived(string.Create(CultureInfo.InvariantCulture, $"{prefix}<payload_length>"), data.Remaining, data.CurrentRange);
                 data.SkipRemaining();
                 break;
         }
@@ -609,7 +610,6 @@ internal static class SampleEntryBoxes
                     fields.Raw(
                         string.Create(CultureInfo.InvariantCulture, $"{prefix}mpegh3da_config"),
                         IsoBmffFormatting.Hex(data.ReadBlock(mpeghLength, 64, out _)));
-                    fields.Note("MPEG-H 3D audio configuration bytes are reported as a hex prefix only and are not decoded.");
                 }
 
                 break;
@@ -633,13 +633,12 @@ internal static class SampleEntryBoxes
                 data.TryByte(string.Create(CultureInfo.InvariantCulture, $"{prefix}decoder_version"), out _);
                 data.TryByte(string.Create(CultureInfo.InvariantCulture, $"{prefix}level"), out _);
                 data.TryByte(string.Create(CultureInfo.InvariantCulture, $"{prefix}profile"), out _);
-                fields.Note("H.263 picture headers are not decoded; only the d263 configuration fields are reported.");
                 break;
             case "enda":
                 data.TryUInt16(string.Create(CultureInfo.InvariantCulture, $"{prefix}endianness"), out _);
                 break;
             case "keys":
-                fields.Note("Metadata key table inside a sample entry is not decoded.", data.CurrentRange);
+                fields.Derived(string.Create(CultureInfo.InvariantCulture, $"{prefix}<payload_length>"), data.Remaining, data.CurrentRange);
                 data.SkipRemaining();
                 break;
             default:
@@ -1113,7 +1112,6 @@ internal static class SampleEntryBoxes
         }
 
         data.SkipRemaining();
-        fields.Note("HEVC SPS/PPS/SEI payloads inside hvcC arrays are reported by size only and are not decoded.");
     }
 
     private static void ParseEsds(
@@ -1406,7 +1404,6 @@ internal static class SampleEntryBoxes
 
         fields.Derived(string.Create(CultureInfo.InvariantCulture, $"{prefix}config_obus_size"), data.Remaining);
         data.SkipRemaining();
-        fields.Note("AV1 configuration OBUs (sequence header) are reported by size only and are not decoded.");
     }
 
     private static void ParseDfLa(

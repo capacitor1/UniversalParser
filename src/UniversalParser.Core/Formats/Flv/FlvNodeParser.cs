@@ -244,7 +244,6 @@ internal static class FlvNodeParser
         if (filter != 0)
         {
             fields.Derived("<PayloadLength>", reader.Remaining, node.Range);
-            fields.Note("Filter is 1; encrypted or filtered tag data is not parsed.", node.Range);
             return Result(node, fields);
         }
 
@@ -298,15 +297,10 @@ internal static class FlvNodeParser
                     "AACPacketType",
                     FlvFormatting.FormatAacPacketType(aacPacketType),
                     new SourceRange(reader.Position - 1, 1));
-                if (aacPacketType == 0)
-                {
-                    fields.Note("The AAC sequence header (AudioSpecificConfig) is not decoded.", reader.CurrentRange);
-                }
             }
         }
 
         fields.Derived("<PayloadLength>", reader.Remaining, reader.CurrentRange);
-        fields.Note("Audio payload is not decoded.", reader.CurrentRange);
     }
 
     private static void ParseVideoTagData(ParseContext context, SourceReader reader, FieldList fields)
@@ -403,7 +397,6 @@ internal static class FlvNodeParser
         {
             FlvAmf0Parser.ParseMetadata(context, reader, fields);
             fields.Derived("<PayloadLength>", reader.Remaining, reader.CurrentRange);
-            fields.Note("Metadata payload is AMF0; video payload is not decoded.", reader.CurrentRange);
             return;
         }
 
@@ -418,7 +411,6 @@ internal static class FlvNodeParser
             }
 
             fields.Derived("<PayloadLength>", reader.Remaining, reader.CurrentRange);
-            fields.Note("Video command payload is not decoded.", reader.CurrentRange);
             return;
         }
 
@@ -452,27 +444,15 @@ internal static class FlvNodeParser
         }
         else if (currentPacketType == FlvConstants.VideoPacketTypeSequenceStart)
         {
-            fields.Note(
-                $"The {fourCcText} sequence header is not decoded.",
-                reader.CurrentRange);
+            // Known codec sequence header (AVCDecoderConfigurationRecord or equivalent); the
+            // product boundary stops at the payload length reported below.
         }
         else if (currentPacketType == FlvConstants.VideoPacketTypeSequenceEnd)
         {
             fields.Note("SequenceEnd carries no video data.", reader.CurrentRange);
         }
-        else if (currentPacketType == FlvConstants.VideoPacketTypeMpeg2TsSequenceStart)
-        {
-            fields.Note("MPEG2TSSequenceStart payload is not decoded.", reader.CurrentRange);
-        }
-        else
-        {
-            fields.Note(
-                $"VideoPacketType {currentPacketType} is not decoded.",
-                reader.CurrentRange);
-        }
 
         fields.Derived("<PayloadLength>", reader.Remaining, reader.CurrentRange);
-        fields.Note("Video payload is not decoded.", reader.CurrentRange);
     }
 
     private static void ParseMultitrackVideo(ParseContext context, SourceReader reader, FieldList fields)
@@ -588,7 +568,7 @@ internal static class FlvNodeParser
             }
             else if (trackType == FlvConstants.VideoPacketTypeSequenceStart)
             {
-                fields.Note($"{trackPrefix}{trackFourCcText ?? "track"} sequence header is not decoded.", trackReader.CurrentRange);
+                // Known media payload; the sequence header is deliberately not decoded.
             }
             else if (trackType == FlvConstants.VideoPacketTypeSequenceEnd)
             {
@@ -598,13 +578,8 @@ internal static class FlvNodeParser
             {
                 FlvAmf0Parser.ParseMetadata(context, trackReader, fields, trackPrefix.TrimEnd('.'));
             }
-            else if (trackType == FlvConstants.VideoPacketTypeMpeg2TsSequenceStart)
-            {
-                fields.Note($"{trackPrefix}MPEG2TSSequenceStart payload is not decoded.", trackReader.CurrentRange);
-            }
 
             fields.Derived($"<{trackPrefix}PayloadLength>", trackReader.Remaining, trackReader.CurrentRange);
-            fields.Note($"{trackPrefix}video payload is not decoded.", trackReader.CurrentRange);
 
             trackReader.Skip(trackReader.Remaining);
             reader.Skip(trackSize);
@@ -641,7 +616,6 @@ internal static class FlvNodeParser
             }
 
             fields.Derived("<PayloadLength>", reader.Remaining, reader.CurrentRange);
-            fields.Note("Video command payload is not decoded.", reader.CurrentRange);
             return;
         }
 
@@ -673,15 +647,8 @@ internal static class FlvNodeParser
                     headerRange);
             }
         }
-        else
-        {
-            fields.Note(
-                $"CodecID {codecId} payload is not decoded.",
-                headerRange);
-        }
 
         fields.Derived("<PayloadLength>", reader.Remaining, reader.CurrentRange);
-        fields.Note("Video payload is not decoded.", reader.CurrentRange);
     }
 
     private static TagHeaderInfo AddTagHeaderFields(FieldList fields, SourceReader reader)

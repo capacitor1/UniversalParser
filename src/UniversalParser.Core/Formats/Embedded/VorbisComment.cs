@@ -125,9 +125,7 @@ internal static class VorbisComment
 
         if (reader.Remaining > 0)
         {
-            fields.Note(
-                $"{reader.Remaining} byte(s) after the comment list are not interpreted.",
-                reader.CurrentRange);
+            fields.Derived("<UnparsedPayloadLength>", reader.Remaining, reader.CurrentRange);
             reader.SkipRemaining();
         }
     }

@@ -73,7 +73,6 @@ internal static class FlacNodeParser
     {
         var fields = new FieldList(int.MaxValue);
         fields.Derived("<AudioDataLength>", node.Range.Length, node.Range);
-        fields.Note("FLAC audio frames are not decoded.", node.Range);
         return Result(node, fields);
     }
 
@@ -123,7 +122,7 @@ internal static class FlacNodeParser
                 ParseStreamInfo(fields, reader, header);
                 break;
             case FlacConstants.PaddingType:
-                fields.Note($"{header.DataLength} padding byte(s) are not interpreted.", new SourceRange(header.DataStart, header.DataLength));
+                fields.Derived("<PaddingLength>", header.DataLength, new SourceRange(header.DataStart, header.DataLength));
                 reader.SkipRemaining();
                 break;
             case FlacConstants.ApplicationType:
@@ -148,6 +147,8 @@ internal static class FlacNodeParser
                 ParsePicture(fields, reader, context.Limits.MaxStringBytes);
                 break;
             default:
+                // Block types 7..126 are reserved by the specification, so their content is unidentified.
+                fields.Derived("<RESERVED_LENGTH>", header.DataLength, new SourceRange(header.DataStart, header.DataLength));
                 fields.Note("This reserved metadata block is not interpreted.", new SourceRange(header.DataStart, header.DataLength));
                 reader.SkipRemaining();
                 break;
@@ -175,7 +176,7 @@ internal static class FlacNodeParser
 
         if (reader.Remaining > 0)
         {
-            fields.Note($"{reader.Remaining} byte(s) after STREAMINFO are not interpreted.", reader.CurrentRange);
+            fields.Derived("<UnparsedPayloadLength>", reader.Remaining, reader.CurrentRange);
             reader.SkipRemaining();
         }
     }
@@ -191,7 +192,6 @@ internal static class FlacNodeParser
 
         fields.Raw("APPLICATION_ID", FormatApplicationId(applicationId), reader.LastRange);
         fields.Derived("<DATA_LENGTH>", Math.Max(0, header.DataLength - 4), new SourceRange(reader.Position, reader.Remaining));
-        fields.Note("Application data is not interpreted.", new SourceRange(reader.Position, reader.Remaining));
         reader.SkipRemaining();
     }
 
@@ -325,9 +325,6 @@ internal static class FlacNodeParser
             fields.Warning(DiagnosticCodes.TruncatedPayload, "Picture data extends beyond the block.", reader.CurrentRange);
         }
 
-        fields.Note(
-            "Picture data is not decoded.",
-            new SourceRange(reader.Position, Math.Min(dataLength, reader.Remaining)));
         reader.SkipRemaining();
     }
 

@@ -2,15 +2,19 @@ using System.Collections.Immutable;
 using UniversalParser.Core.Binary;
 using UniversalParser.Core.Formats.Asf;
 using UniversalParser.Core.Formats.Blend;
+using UniversalParser.Core.Formats.Cri;
 using UniversalParser.Core.Formats.Ebml;
 using UniversalParser.Core.Formats.Fbx;
 using UniversalParser.Core.Formats.Flac;
 using UniversalParser.Core.Formats.Flv;
+using UniversalParser.Core.Formats.Gguf;
 using UniversalParser.Core.Formats.IsoBmff;
 using UniversalParser.Core.Formats.Jpeg;
 using UniversalParser.Core.Formats.Midi;
+using UniversalParser.Core.Formats.Mp3;
 using UniversalParser.Core.Formats.Nbt;
 using UniversalParser.Core.Formats.Ogg;
+using UniversalParser.Core.Formats.Pe;
 using UniversalParser.Core.Formats.Png;
 using UniversalParser.Core.Formats.Protobuf;
 using UniversalParser.Core.Formats.Psd;
@@ -60,6 +64,7 @@ public sealed class ParserRegistry
     public static ParserRegistry CreateDefault() => new(
     [
         new IsoBmffParser(),
+        new PeParser(),
         new JpegParser(),
         new OggParser(),
         new BlendParser(),
@@ -67,10 +72,13 @@ public sealed class ParserRegistry
         new FlacParser(),
         new PsdParser(),
         new MidiParser(),
+        new Mp3Parser(),
         new FbxParser(),
         new AsfParser(),
         new FlvParser(),
         new EbmlParser(),
+        new CriUsmParser(),
+        new GgufParser(),
         new RiffParser(),
         new NbtParser(),
         new ProtobufParser(),

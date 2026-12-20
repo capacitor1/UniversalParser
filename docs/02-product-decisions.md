@@ -1,6 +1,6 @@
 # 02 — 产品决策记录
 
-> 适用于 v1.0.1。当前生效规则在本文件；D-001 ~ D-043 的完整理由、实现含义、
+> 适用于 v1.1.0。当前生效规则在本文件；D-001 ~ D-049 的完整理由、实现含义、
 > 验收标准与历史背景见 `archive/02-product-decisions-full.md`。
 > 两者冲突时，以本文件的当前规则为准；需要恢复历史细节时再查 archive。
 
@@ -53,6 +53,13 @@
 | D-041 | Blender .blend 支持（仅无压缩） | 生效 |
 | D-042 | Protocol Buffers 原始解析（不加载 `.proto`） | 生效 |
 | D-043 | Minecraft NBT 原始解析（仅无压缩） | 生效 |
+| D-044 | PNG `caBX` 解析为 JUMBF box 树 + CBOR 摘要 | 生效 |
+| D-045 | 已知内容不解码时不写“未解码”Note，改用派生长度条目 | 生效 |
+| D-046 | 新增 MPEG Audio Layer III（MP3）原始解析 | 生效 |
+| D-047 | 新增 CRI USM（Sofdec2）原始解析与 @UTF 表读取 | 生效 |
+| D-048 | 禁止格式内私有软上限：所有记录/行数完整输出 | 生效 |
+| D-049 | 新增 GGUF（GGML Universal File）原始解析 | 生效 |
+| D-050 | 新增 PE/COFF（EXE/DLL）纯格式解析，含 `.rsrc` 目录 | 生效 |
 
 ---
 
@@ -64,10 +71,13 @@
 - 不做播放器、转码/转封装、文件修复、完整校验器，也不兼容旧版导出文本（D-001、D-006）。
 - 默认不解码 payload。仅允许小体量、压缩/变换简单的元数据/文本有界解码（D-011）：
   PNG `iCCP`/`zTXt`/压缩 `iTXt`；`IDAT`/`fdAT`、FBX deflate 数组、音视频帧、JPEG scan
-  仍不解码。
+  仍不解码（按 D-045 只给派生长度，不写 Note）。
 - 诊断只针对格式本身：截断、长度、签名、块内字段/版本/保留位/枚举、块内 CRC（D-028）。
   跨块/跨字段语义即使明显错误也不产生诊断；解释只能是派生字段或 `<Note>`。
 - 已知但未实现的区域一律 `<Note>` + 原始范围，不用假装已解析（D-017）。
+- 已知内容按设计不解码时，不写“未解码/未解析”Note：该信息由块结构、compression 字段和
+  `<PayloadLength>`/`<UnparsedLength>` 之类派生长度条目表达（D-045）。只有真正未知的块或
+  未知尾部才保留 `<Note>`，并始终配有 `<UnparsedLength>`/`<trailing data>` 条目。
 - 明确不做：字段搜索/过滤、JSON 报告、SHA-256、fuzz、旧版导出兼容（D-021、D-022）。
 
 ### 2.2 树、范围与原始数据
@@ -98,11 +108,14 @@
 ### 2.4 限制、性能与导出
 
 - `ParseLimits` 只有 `MaxStringBytes`（默认 4 MiB）、`MaxBlobBytes`（默认 256 MiB）、
-  `MaxDataLines`（默认 10,000）。解析器只能通过 `ParseContext.Limits` 读取，不得在格式内
+  `MaxDataLines`（默认 100,000）。解析器只能通过 `ParseContext.Limits` 读取，不得在格式内
   另建不可配置上限（D-008）。
 - 可选覆盖文件：可执行文件旁的 `universalparser.limits.json`，只覆盖显式出现的属性；
   损坏时回退默认值并在状态栏提示。示例见仓库根目录与 `dist/`。
 - 不设解析深度、子节点数、总节点数、解析时长上限（D-032）；取消是唯一主动中止路径。
+- 不设格式内私有软上限（D-048）：表格行、CBOR 标量、JUMBF box 一律完整输出，不得出现
+  “only the first N are shown” 之类的裁剪。唯一的截断来源是 `ParseLimits` 的读取内存预算，
+  且必须保留可读前缀 + 诊断，而不是整体拒绝。
 - 探测窗口与可能处理较大范围的操作（如 PNG CRC）使用固定 512 KiB 阈值；超过阈值继续执行，
   通过进度条反馈，不截断、不跳过、不产生限制 Note（D-037）。
 - EBML/JPEG/FBX/FLV 建树使用固定 16 MiB 顺序读取窗口；小于 1 MiB 不启用，硬上限 16 GiB
@@ -158,6 +171,24 @@
   length-delimited 的 string/message/bytes 是显示启发式；低优先级探测（D-042）。
 - NBT：仅无压缩；12 种 tag；TreeView 只显示规范类型名，名称/索引在右侧视图；
   压缩 NBT 与 MCA/MCR 按 Raw（D-043）。
+- PNG `caBX`：按 ISO/IEC 19566-5 解析 JUMBF `jumb`/`jumd`/`cbor`/`json`/`bfdb`/`bidb`/`c2sh`
+  box 树；`jumd` 输出 `Type`/`<TypeName>`/`Toggles`/`Label`/`ID`/`Signature`/`Private`；
+  `cbor` 用通用摘要输出 `<CBOR:path>` 派生值，不解释 C2PA 断言语义；`bfdb` 输出
+  `Control`/`Media Type`/`File Name`。未知 JUMBF box 保持 `Unparsed` + Note（D-044）。
+- MP3：`ID3v2` + `AudioFrames` + 尾部 `ID3v1`/`APEv2`；帧只解析 4 字节头并逐个建节点，
+  payload 不解码；首个帧若是 Xing/Info/VBRI 头则命名为 `VbrHeader` 并读取其声明总量
+  （D-046）。
+- USM：`CRID` 头块 + 交错的 `@SFV`/`@SFA`/`@ALP`/`@SBT` 块序列；每块只解析 0x18
+  字节头，`@UTF` 表作为 `CriTable` 子节点；基本流 payload 不解码（D-047）。
+- GGUF：`Header` + 每条 metadata 一个节点 + 每个 tensor info 一个节点 + 对齐后的
+  `TensorData` 区域；张量权重不解码，仅给出元素数与按量化类型推算的字节数（D-049）。
+- PE：`DosHeader` → `DosStub` → `Signature` → `CoffHeader` → `OptionalHeader`（PE32/PE32+）
+  → 数据目录节点（最多 16 个）→ 节表 → 每个节的原始字节 → `<overlay>`；节间与头部对齐空隙为
+  `<padding>`，未归属字节为 `<unparsed data>`。数据目录的 RVA 换算文件偏移是派生值
+  `<FileOffset>`，落不进任何节时只显示 RVA、不报警；证书表按规范当作文件偏移。
+  只有 `MZ` 而无 `PE\0\0` 时只解析 DOS 头，其余整块 `Unparsed` 并标出 NE/LE 签名类型。
+  `.rsrc` 为独立 `Container`，下面按物理偏移平铺 `ResourceDirectory`、`ResourceString`
+  与数据条目（`RT_ICON/1/1033` 形式），资源内容一律 `Unparsed`（D-050）。
 
 ---
 
@@ -167,7 +198,7 @@
 {
   "maxStringBytes": 4194304,
   "maxBlobBytes": 268435456,
-  "maxDataLines": 10000
+  "maxDataLines": 100000
 }
 ```
 

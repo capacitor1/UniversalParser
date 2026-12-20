@@ -142,7 +142,11 @@ internal static class BlendNodeParser
                     fields.Derived("<SDNA_STRUCT>", structName, node.Range);
                 }
 
-                fields.Note("Block data is a runtime memory dump and is not interpreted.", SourceRange.FromBounds(block.DataStart, block.End));
+                // Known block: the payload is a runtime dump, so only its length is reported.
+                fields.Derived(
+                    "<PayloadLength>",
+                    Math.Max(0, block.End - block.DataStart),
+                    SourceRange.FromBounds(block.DataStart, block.End));
                 break;
         }
 
@@ -375,8 +379,6 @@ internal static class BlendNodeParser
             {
                 fields.Warning(DiagnosticCodes.InvalidLength, "The thumbnail pixel data is shorter than its declared size.", SourceRange.FromBounds(block.DataStart, block.End));
             }
-
-            fields.Note("Thumbnail pixels are not decoded.", SourceRange.FromBounds(block.DataStart, block.End));
         }
         else
         {

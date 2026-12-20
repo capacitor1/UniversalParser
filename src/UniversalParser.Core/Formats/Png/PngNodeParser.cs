@@ -33,6 +33,11 @@ internal static class PngNodeParser
             return ParseSignature(context, node);
         }
 
+        if (PngJumbf.TryGetOffset(node.StableId, out var jumbfOffset))
+        {
+            return PngJumbf.ParseNode(context, node, jumbfOffset);
+        }
+
         if (TryGetChunkOffset(node.StableId, out var offset))
         {
             return ParseChunk(context, node, offset);
@@ -141,10 +146,20 @@ internal static class PngNodeParser
                 new SourceRange(header.DataOffset, dataLength));
         }
 
+        if (header.Type == "caBX")
+        {
+            // caBX is a container: its JUMBF boxes are separate child nodes, so the chunk itself
+            // only reports the store summary and the CRC.
+            fields.Derived("<JumbfBoxCount>", node.Children.Length, dataRange);
+            fields.Derived("<DescriptionBoxCount>", CountDescriptionBoxes(node.Children), dataRange);
+            AppendCrc(context, fields, header, node, dataLength);
+            return Result(node, fields, title);
+        }
+
         var data = new PngChunkDataReader(context.Source, header.DataOffset, dataLength);
         if (PngConstants.IsKnown(header.Type))
         {
-            ParseChunkData(context, fields, data, node, header.Type);
+            ParseChunkData(context, fields, data, header.Type);
         }
         else
         {
@@ -156,11 +171,26 @@ internal static class PngNodeParser
         return Result(node, fields, title);
     }
 
+    private static int CountDescriptionBoxes(ImmutableArray<FormatNode> boxes)
+    {
+        var count = 0;
+        foreach (var box in boxes)
+        {
+            if (box.Name == "jumd")
+            {
+                count++;
+            }
+
+            count += CountDescriptionBoxes(box.Children);
+        }
+
+        return count;
+    }
+
     private static void ParseChunkData(
         ParseContext context,
         FieldList fields,
         PngChunkDataReader data,
-        FormatNode node,
         string type)
     {
         switch (type)
@@ -173,7 +203,6 @@ internal static class PngNodeParser
                 break;
             case "IDAT":
                 data.SkipRemaining();
-                fields.Note("Compressed image data is not decoded.", node.Range);
                 break;
             case "IEND":
                 RequireEmpty(fields, data, "IEND");
@@ -245,7 +274,7 @@ internal static class PngNodeParser
                 ParseImageOffset(fields, data);
                 break;
             default:
-                fields.Note("This known chunk type is not interpreted in this version.", node.Range);
+                fields.Derived("<UnparsedLength>", data.Remaining, data.CurrentRange);
                 data.SkipRemaining();
                 break;
         }
@@ -1175,7 +1204,7 @@ internal static class PngNodeParser
 
         if (compressionFlag != 0)
         {
-            fields.Note("The text payload is not decoded because the compression flag is not defined.", data.CurrentRange);
+            fields.Derived("<UnparsedLength>", data.Remaining, data.CurrentRange);
             data.SkipRemaining();
             return;
         }
@@ -1256,7 +1285,6 @@ internal static class PngNodeParser
         var payload = data.ReadRemainingPrefix(0, out var length, out var range);
         _ = payload;
         fields.Derived("<FrameDataLength>", length, range);
-        fields.Note("Compressed frame data is not decoded.", range);
     }
 
     private static void ParseImageOffset(FieldList fields, PngChunkDataReader data)

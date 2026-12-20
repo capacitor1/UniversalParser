@@ -139,6 +139,24 @@ internal sealed class PngDocumentParser
             }
 
             var kind = PngConstants.IsKnown(header.Type) ? NodeKind.Leaf : NodeKind.Unparsed;
+            if (header.Type == "caBX")
+            {
+                // The C2PA manifest store is a JUMBF box sequence; its boxes become child nodes.
+                var dataLength = Math.Min(header.Length, Math.Max(0, header.End - header.DataOffset - 4));
+                var boxes = PngJumbf.BuildBoxes(_context, header.DataOffset, header.DataOffset + dataLength, PngParser.IdValue);
+                children.Add(new FormatNode(
+                    name,
+                    NodeKind.Container,
+                    SourceRange.FromBounds(position, header.End),
+                    new SourceRange(header.DataOffset, dataLength),
+                    boxes,
+                    PngParser.IdValue,
+                    string.Create(System.Globalization.CultureInfo.InvariantCulture, $"png:chunk:{position}")));
+                chunkCount++;
+                position = header.End;
+                continue;
+            }
+
             AddChunk(children, name, kind, position, header.End);
             chunkCount++;
             position = header.End;

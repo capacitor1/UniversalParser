@@ -21,9 +21,10 @@
 | 维护 | 2026-11-19 | issue#1：统一文本规则、共享编码/转义/有界读取、`FrozenDictionary`、Protobuf 派生预览、诊断与 `RollForward` |
 | 发布 | 2026-11-19 | v1.0.1 本地发布：`dist/UniversalParser_1.0.1.exe` + limits 示例；未做 git 提交 |
 | 发布收尾 | 2026-11-19 | 手动审查通过后推送 `cce6ec8` 与 `v1.0.1`，发布 GitHub Release 两个附件；校验哈希与启动，保留 Issue #1 正文并补充关闭评论 |
+| v1.1.0 | 2026-12-20 | PNG `caBX`：JUMBF box 树 + `jumd` 描述字段 + CBOR 摘要（D-044）；移除已知内容的“未解码”Note，统一用 `<PayloadLength>`/`<UnparsedLength>` 条目（D-045）；MP3：ID3v2 + 逐帧头链 + ID3v1/APEv2 + Xing/Info/VBRI（D-046）；CRI USM：CRID + `@SFV`/`@SFA`/`@ALP`/`@SBT` 与 `@UTF` 表（D-047）；取消格式内私有软上限，`MaxDataLines` 默认 100,000（D-048）；GGUF：Header/metadata/tensor info/TensorData（D-049）；PE/COFF：头链 + 数据目录 + 节表 + 各节原始字节 + `<overlay>`、`.rsrc` 资源目录（D-050） |
 
 Phase 6 起测试范围收缩为框架底层与部分格式回归；不再保留旧格式/GUI 测试。
-当前 `dotnet test` 为 **170 passed**。
+当前 `dotnet test` 为 **219 passed**。
 
 ---
 
@@ -37,7 +38,7 @@ Phase 6 起测试范围收缩为框架底层与部分格式回归；不再保留
 | FLV | `flv` | `Flash Video` | 语义名 | header/tag、AMF0/AMF3、Enhanced 视频 Multitrack、传统 CodecID 12；不解码媒体 |
 | ASF | `asf` | `Advanced Systems Format` | object 语义名 | GUID object 树、Header/Data/Index、Properties/Content/Metadata/Codec/Padding；Data Packets 单一 `Unparsed` |
 | FBX | `fbx` | `Filmbox` | 节点名 | 二进制 header、32/64 位 record、全部标量/数组类型、footer 可验证 framing；deflate 数组不解压 |
-| PNG/APNG | `png` | `Portable Network Graphics` | 4CC | signature/chunk、`cICP`/`mDCV`/`cLLI`、PLTE/tRNS/bKGD 解释、CRC、文本/解压文本、`iCCP` 完整 ICC、APNG |
+| PNG/APNG | `png` | `Portable Network Graphics` | 4CC | signature/chunk、`cICP`/`mDCV`/`cLLI`、PLTE/tRNS/bKGD 解释、CRC、文本/解压文本、`iCCP` 完整 ICC、APNG、`caBX` JUMBF/C2PA |
 | JPEG | `jpeg` | `JPEG Image` | mnemonic | marker/segment、APPn Identifier 分派、Exif、XMP 原文、8BIM、单段 ICC、DQT/DHT/DRI/SOF/SOS/COM/SCAN |
 | MIDI | `midi` | `Musical Instrument Digital Interface` | `MThd`/`MTrk`/事件名 | MThd、MTrk、逐事件 `delta_time`/status/data、running status、SysEx、全部标准 meta event |
 | PSD/PSB | `psd` | `Adobe Photoshop Document` | section/record/block 名 | FileHeader、ColorModeData、ImageResources、LayerAndMaskInformation、ImageData；RLE/ZIP 像素不解码；**不稳定** |
@@ -46,6 +47,10 @@ Phase 6 起测试范围收缩为框架底层与部分格式回归；不再保留
 | Blender | `blend` | `Blender File` | block code 4CC | 12/17 字节头、三种块头；DNA1/GLOB/TEST/ENDB；SDNA 标注；其余内存块 `Unparsed`；ZSTD/Gzip 按 Raw |
 | Protobuf | `protobuf` | `Protocol Buffers` | wire type 规范名 | 不加载 `.proto`；varint/fixed32/fixed64/length-delimited/group；`field_number`/`wire_type`/`key`/值；文本/嵌套/字节启发式 |
 | NBT | `nbt` | `Named Binary Tag` | 规范 tag 类型名 | 仅无压缩；12 种 tag、列表/compound；名称/索引在右侧视图；压缩 NBT/MCA 按 Raw |
+| MP3 | `mp3` | `MPEG Audio Layer III` | `ID3v2`/`AudioFrames`/`Frame[n]`/`VbrHeader` | 逐帧头、Xing/Info/VBRI、ID3v1/APEv2；payload 不解码；低优先级探测（115） |
+| CRI USM | `usm` | `CRI USM (Sofdec2)` | `CridHeader`/`VideoChunk`/`AudioChunk`/`CriTable` | chunk 0x18 字节头、`@UTF` 表（schema/rows/strings/data）、VIDEO_HDRINFO/AUDIO_HDRINFO/VIDEO_SEEKINFO；基本流不解码 |
+| GGUF | `gguf` | `GGUF (GGML Universal File)` | `Header`/`Metadata`/`TensorInfo`/`TensorData` | header、12 种 metadata 值类型（含嵌套数组）、tensor info、对齐后数据区；权重不解码 |
+| PE/COFF | `pe` | `Portable Executable (PE)` | `DosHeader`/`CoffHeader`/`OptionalHeader`/`SectionHeader`/节名 | DOS 头 → PE 签名 → COFF/可选头 → 数据目录 → 节表 → 各节原始字节 → `<overlay>`；`.rsrc` 为独立容器显示资源目录；仅有 `MZ` 时只解析 DOS 头 |
 | Raw | `raw` | `Raw Data` | — | 未知文件整块 `Raw` |
 
 内嵌解析器：
@@ -56,6 +61,7 @@ Phase 6 起测试范围收缩为框架底层与部分格式回归；不再保留
 | ID3v2 | RIFF `id3 ` | v2.2/2.3/2.4、扩展头/footer、常用帧、CHAP/CTOC |
 | ICC | PNG `iCCP`、JPEG APP2 单段、PSD 1039 | 128 字节 header、tag table、常见 tag type；LUT 只记结构 |
 | 8BIM | JPEG APP13、PSD ImageResources | 常用 image resource 字段；私有/复杂资源保留 framing |
+| JUMBF | PNG `caBX` | `jumb` box 树、`jumd` 描述字段、`cbor` 有界摘要、`bfdb`/`bidb` 内嵌文件头；不做 C2PA 签名/哈希校验 |
 
 ---
 

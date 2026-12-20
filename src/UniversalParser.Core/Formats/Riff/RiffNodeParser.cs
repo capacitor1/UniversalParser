@@ -92,7 +92,8 @@ internal static class RiffNodeParser
             fields.Derived("<PayloadLength>", layout.PayloadRange.Length, layout.PayloadRange);
             if (id == "LIST" && ReadType(context.Source, layout) == "movi")
             {
-                fields.Note("AVI 'movi' list contains movie data chunks; the entire list is left unparsed.", node.Range);
+                // AVI movie data is a known list whose child chunks are deliberately not expanded.
+                // The derived lengths above already show the unparsed range.
             }
             else
             {
@@ -111,8 +112,9 @@ internal static class RiffNodeParser
         }
         else
         {
-            fields.Derived("<PayloadLength>", layout.PayloadRange.Length, layout.PayloadRange);
-            fields.Note("Payload is not parsed.", layout.PayloadRange);
+            // The 4CC has a readable name but no field handler in this build; the chunk is known,
+            // so only the unparsed payload length is reported.
+            fields.Derived("<UnparsedPayloadLength>", layout.PayloadRange.Length, layout.PayloadRange);
             chunkContext.AddTruncationWarning();
         }
 

@@ -58,11 +58,6 @@ internal static class JpegIccProfile
         if (markerCount > 1)
         {
             fields.Derived("<MarkerCount>", markerCount, data.CurrentRange);
-            fields.Note(
-                string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"The ICC profile is split across {markerCount} APP2 segment(s); cross-segment assembly is not performed."),
-                data.CurrentRange);
             KeepUnparsed(fields, data);
             return;
         }

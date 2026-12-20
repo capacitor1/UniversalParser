@@ -45,7 +45,7 @@ public sealed class BlendParserTests
         var data = engine.ParseNode(source, document, document.Root.Children[2]).Fields;
         Assert.Contains(data, static field => field.Key == "<SDNA_STRUCT>" && field.Value == "FileGlobal");
         Assert.Contains(data, static field => field.Key == "nr" && field.Value == "2");
-        Assert.Contains(data, static field => field.Key == "<Note>" && field.Value.Contains("not interpreted", StringComparison.Ordinal));
+        Assert.Contains(data, static field => field.Key == "<PayloadLength>");
 
         var dna = engine.ParseNode(source, document, document.Root.Children[3]).Fields;
         Assert.Contains(dna, static field => field.Key == "NAME_COUNT" && field.Value == "7");

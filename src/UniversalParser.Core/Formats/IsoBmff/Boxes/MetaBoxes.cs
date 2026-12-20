@@ -198,6 +198,7 @@ internal static class MetaBoxes
                     }
                     else
                     {
+                        fields.Derived("<UnparsedLength>", data.Remaining, data.CurrentRange);
                         fields.Note($"Item information extension '{extensionType}' is not decoded.", data.CurrentRange);
                     }
                 }

@@ -58,7 +58,6 @@ internal static class JpegNodeParser
     {
         var fields = new FieldList(int.MaxValue);
         fields.Derived("<EntropyDataLength>", node.Range.Length, node.Range);
-        fields.Note("Entropy-coded scan data is not decoded.", node.Range);
         return Result(node, fields, "Scan");
     }
 
@@ -133,7 +132,13 @@ internal static class JpegNodeParser
                 ParseComment(context, fields, data);
                 break;
             default:
-                fields.Note("This marker payload is not interpreted in this version.", payloadRange);
+                fields.Derived("<UnparsedLength>", data.Remaining, data.CurrentRange);
+                if (!JpegConstants.IsKnown(code))
+                {
+                    // The marker code is not in the T.81/JFIF table, so the payload is unidentified.
+                    fields.Note("This marker payload is not interpreted in this version.", payloadRange);
+                }
+
                 data.SkipRemaining();
                 break;
         }

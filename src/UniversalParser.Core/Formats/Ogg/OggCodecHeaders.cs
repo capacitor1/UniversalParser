@@ -34,7 +34,7 @@ internal static class OggCodecHeaders
                 break;
             case OggHeaderKind.VorbisSetup:
                 reader.Skip(7);
-                fields.Note("The Vorbis setup header codebooks are not interpreted.", reader.CurrentRange);
+                fields.Derived($"{prefix}SetupHeaderLength", reader.Remaining, reader.CurrentRange);
                 reader.SkipRemaining();
                 break;
             case OggHeaderKind.OpusHead:
@@ -52,7 +52,7 @@ internal static class OggCodecHeaders
                 break;
             case OggHeaderKind.TheoraSetup:
                 reader.Skip(7);
-                fields.Note("The Theora setup header quantisation and Huffman tables are not interpreted.", reader.CurrentRange);
+                fields.Derived($"{prefix}SetupHeaderLength", reader.Remaining, reader.CurrentRange);
                 reader.SkipRemaining();
                 break;
             case OggHeaderKind.SpeexHeader:
@@ -68,7 +68,8 @@ internal static class OggCodecHeaders
                 ParseFisbone(fields, reader, prefix, maxStringBytes);
                 break;
             default:
-                fields.Note("This packet header is not interpreted.", reader.CurrentRange);
+                // No magic matched, so the packet body is not identified as any known codec header.
+                fields.Derived($"{prefix}UnparsedLength", reader.Remaining, reader.CurrentRange);
                 reader.SkipRemaining();
                 break;
         }
@@ -153,6 +154,7 @@ internal static class OggCodecHeaders
 
         if (reader.Remaining > 0)
         {
+            fields.Derived(prefix + "<UnparsedPayloadLength>", reader.Remaining, reader.CurrentRange);
             fields.Note($"{reader.Remaining} byte(s) after the Vorbis identification header are not interpreted.", reader.CurrentRange);
             reader.SkipRemaining();
         }
@@ -324,9 +326,7 @@ internal static class OggCodecHeaders
 
         if (reader.Remaining > 0)
         {
-            fields.Note(
-                $"{reader.Remaining} byte(s) of optional binary data follow the user comment list.",
-                reader.CurrentRange);
+            fields.Derived(prefix + "<UnparsedPayloadLength>", reader.Remaining, reader.CurrentRange);
             reader.SkipRemaining();
         }
     }
@@ -446,7 +446,7 @@ internal static class OggCodecHeaders
 
         if (reader.Remaining > 0)
         {
-            fields.Note($"{reader.Remaining} byte(s) after the Theora identification header are not interpreted.", reader.CurrentRange);
+            fields.Derived(prefix + "<UnparsedPayloadLength>", reader.Remaining, reader.CurrentRange);
             reader.SkipRemaining();
         }
     }
@@ -484,7 +484,7 @@ internal static class OggCodecHeaders
 
         if (reader.Remaining > 0)
         {
-            fields.Note($"{reader.Remaining} byte(s) after the Speex header are not interpreted.", reader.CurrentRange);
+            fields.Derived(prefix + "<UnparsedPayloadLength>", reader.Remaining, reader.CurrentRange);
             reader.SkipRemaining();
         }
     }
@@ -548,7 +548,7 @@ internal static class OggCodecHeaders
 
         if (reader.Remaining > 0)
         {
-            fields.Note($"{reader.Remaining} byte(s) after STREAMINFO are not interpreted.", reader.CurrentRange);
+            fields.Derived(prefix + "<UnparsedPayloadLength>", reader.Remaining, reader.CurrentRange);
             reader.SkipRemaining();
         }
     }
@@ -602,7 +602,7 @@ internal static class OggCodecHeaders
         }
         else if (reader.Remaining > 0)
         {
-            fields.Note("The Skeleton fishead version 3 layout ends after the UTC field.", reader.CurrentRange);
+            fields.Derived(prefix + "<UnparsedPayloadLength>", reader.Remaining, reader.CurrentRange);
             reader.SkipRemaining();
         }
     }

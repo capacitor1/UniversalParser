@@ -1,6 +1,6 @@
 # 00 — 上下文恢复摘要
 
-> 上下文丢失后先读这一页。最后更新：2026-11-19（v1.0.1）。
+> 上下文丢失后先读这一页。最后更新：2026-12-20（v1.1.0）。
 
 ---
 
@@ -14,11 +14,14 @@ UniversalParser 是一个 Windows WinForms 工具：把容器/分块型文件按
 ```text
 ISOBMFF (mp4/mov/3gp/m4a/heic/avif)  RIFF (wav/avi/webp/ani/dls/wwise)  EBML (mkv/webm)
 FLV  ASF  FBX (binary)  PNG/APNG  JPEG  MIDI  PSD/PSB  Ogg (Vorbis/Opus/Theora/Speex/FLAC)
-FLAC  Blender .blend (uncompressed)  Protocol Buffers  Minecraft NBT (uncompressed)  Raw
+FLAC  Blender .blend (uncompressed)  Protocol Buffers  Minecraft NBT (uncompressed)  MP3  CRI USM (Sofdec2)  GGUF  Raw
 ```
+
+内嵌：EXIF、ID3v2、ICC、8BIM、JUMBF/C2PA（PNG `caBX`）。
 
 **产品边界：逐块原始解析；诊断只管格式本身，不检查语义内容或跨块关系（D-028）。**
 不解码/校验/转封装实际 payload；只有小体量、简单压缩的元数据/文本可按 D-011 有界解码。
+已知但按设计不解码的内容不写“未解码”Note，只用派生长度条目说明（D-045）。
 
 ---
 
@@ -52,15 +55,18 @@ FLAC  Blender .blend (uncompressed)  Protocol Buffers  Minecraft NBT (uncompress
 
 ---
 
-## 4. 当前状态（v1.0.1）
+## 4. 当前状态（v1.1.0）
 
-- Phase 0–7 完成；Phase 8 文档收尾、归档与发布已完成；2026-11-19 完成 issue#1 代码质量维护并发布 v1.0.1。
-- 发布物：`dist/UniversalParser_1.0.1.exe`（win-x64，单文件，framework-dependent）+
+- Phase 0–8 完成；2026-11-19 发布 v1.0.1；2026-12-21 完成 v1.1.0（PNG `caBX`/JUMBF 解析 +
+  已知内容 Note 清理，D-044/D-045；MP3 D-046；CRI USM D-047；取消格式内软上限 D-048；
+  GGUF D-049；PE/COFF D-050）。
+- 发布物：`dist/UniversalParser_1.1.0.exe`（win-x64，单文件，framework-dependent）+
   `universalparser.limits.example.json`（无注释示例）。需要安装 .NET 10 Desktop Runtime (x64)。
-- 源码提交 `cce6ec8` 与标签 `v1.0.1` 已推送；[GitHub Release](https://github.com/capacitor1/UniversalParser/releases/tag/v1.0.1)
+  启动验证通过；发布记录见 `archive/release-1.1.0.md`。
+- v1.0.1 源码提交 `cce6ec8` 与标签 `v1.0.1` 已推送；
+  [GitHub Release](https://github.com/capacitor1/UniversalParser/releases/tag/v1.0.1)
   附件与本地 `dist/` 哈希一致；[Issue #1](https://github.com/capacitor1/UniversalParser/issues/1) 已按确认范围关闭。
-- `dotnet build` 0 warning / 0 error（`AnalysisLevel=latest-all`）；`dotnet test` **170 passed**
-  （仅框架层与部分格式回归）；
+- `dotnet build` 0 warning / 0 error（`AnalysisLevel=latest-all`）；`dotnet test` **219 passed**；
   `dotnet format --verify-no-changes` 通过。
 - 测试只用内存构造样本；`fixtures/` 只放临时真实样本，验证后删除。
 - 格式状态：除 PSD/PSB 为**不稳定**外，其余格式均为稳定原始解析。
@@ -80,7 +86,7 @@ FLAC  Blender .blend (uncompressed)  Protocol Buffers  Minecraft NBT (uncompress
 | 6 | `05-implementation-history.md` | 阶段历史、格式覆盖矩阵 |
 | 7 | `07-quality-checklist.md` | 发布与验收检查表 |
 | 8 | `08-format-notes.md` | 各格式规范来源、范围语义、已知坑 |
-| — | `archive/` | 已完成决策全文、格式笔记全文、Phase 6 收尾记录、v1.0.0 / v1.0.1 发布记录 |
+| — | `archive/` | 已完成决策全文、格式笔记全文、Phase 6 收尾记录、v1.0.0 / v1.0.1 / v1.1.0 发布记录 |
 
 **冲突处理优先级：**
 
@@ -94,7 +100,7 @@ FLAC  Blender .blend (uncompressed)  Protocol Buffers  Minecraft NBT (uncompress
 
 ---
 
-## 6. 阶段计划
+## 5. 阶段计划
 
 ```text
 Phase 0~4  文档/决策、Core、RIFF、EBML/FLV/ASF/FBX、PNG/JPEG/ISOBMFF（已完成）
@@ -102,6 +108,9 @@ Phase 5    GUI 重写（已完成）
 Phase 6    BUG 修复、性能优化、细节微调（已完成）
 Phase 7    细节提升与文件支持性完善（已完成：D-034 ~ D-043）
 Phase 8    文档收尾、归档与 v1.0.0 发布（已完成；旧代码不在本仓库）
+v1.1.0     PNG caBX（D-044）、已知内容不写“未解码”Note（D-045）、MP3（D-046）、
+           CRI USM（D-047）、取消格式内私有软上限（D-048）、GGUF（D-049）、
+           PE/COFF（EXE/DLL，D-050）
 ```
 
 后续工作必须有明确任务；不因“版本发布”自动解禁 `01` 中的暂缓项。
@@ -116,3 +125,5 @@ Phase 8    文档收尾、归档与 v1.0.0 发布（已完成；旧代码不在�
 | 2026-11-19 | issue#1：统一文本显示/编码策略；共享编码、转义与有界读取；`FrozenDictionary`；Protobuf 派生预览；Windows 保留名；`latest-all` 与 `RollForward` |
 | 2026-11-19 | v1.0.1 本地发布：`dist/UniversalParser_1.0.1.exe` + limits 示例；未做 git 提交 |
 | 2026-11-19 | 手动审查后推送 `cce6ec8` 与 `v1.0.1`；GitHub Release 两个附件校验通过；Issue #1 正文保留、评论记录处理范围并关闭；EXE 无截图启动验证通过 |
+| 2026-12-20 | v1.1.0：PNG `caBX` 解析为 JUMBF box 树 + CBOR 摘要（D-044）；移除已知内容的“未解码”Note，统一用派生长度条目表达（D-045）；新增 MP3 原始解析（ID3v2 + 逐帧头链 + ID3v1/APEv2 + Xing/Info/VBRI，D-046）；新增 CRI USM（Sofdec2）解析与 @UTF 表读取（D-047）；移除格式内私有软上限（D-048）；新增 GGUF 解析（D-049）；MaxDataLines 默认提升至 100,000 |
+| 2026-12-21 | v1.1.0 定版：新增 PE/COFF（EXE/DLL）纯格式解析（D-050）——DOS 头/COFF/可选头/数据目录/节表/各节原始字节/`<overlay>`，`.rsrc` 独立容器显示资源目录，仅有 `MZ` 时只解析 DOS 头；7,280 个系统 PE 样本树校验零错误；219 passed；产物 1,609,375 bytes，SHA-256 `FC01905D…C9B5E77F` || 2026-12-21 | v1.1.0 增量：新增 PE/COFF（EXE/DLL）纯格式解析（D-050）——DOS 头/COFF/可选头/数据目录/节表/各节原始字节/`<overlay>`，`.rsrc` 独立容器显示资源目录，仅有 `MZ` 时只解析 DOS 头；节内容不解码、不反汇编、不展开导入导出、不解析资源内容；219 passed |

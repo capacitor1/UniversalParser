@@ -6,9 +6,9 @@
 
 ## 1. 当前阶段
 
-**v1.0.1 已发布（Phase 8 + issue#1 维护）。** Phase 0–7 已完成，发布物在 `dist/`：
-`UniversalParser_1.0.1.exe`（win-x64、单文件、framework-dependent，依赖 .NET 10 Desktop Runtime）+
-无注释的 limits 示例。
+**v1.1.0 已在本地完成（Phase 8 + issue#1 维护 + `caBX`/Note 清理 + MP3 + CRI USM + GGUF + PE/COFF）。** Phase 0–7 已完成，
+`dist/` 中保留 v1.1.0 发布物；v1.1.0 只在本地构建与验证，未提交、未发布 GitHub。
+需要 .NET 10 Desktop Runtime（framework-dependent 单文件）。
 
 当前允许：
 
@@ -54,6 +54,8 @@
 - 诊断只针对格式本身；语义错误与跨块/跨字段一致性不检查（D-028）。
 - 默认不实现 payload 解码、转封装、播放、渲染、完整校验；D-011 仅允许小体量、
   简单压缩/变换的元数据/文本有界解码（PNG `iCCP`/`zTXt`/压缩 `iTXt`）。
+- 已知内容按设计不解码时不写“未解码”Note，改用 `<PayloadLength>`/`<UnparsedLength>` 等
+  派生长度条目；只有真正未知的块或尾部才保留 Note（D-045）。
 - 导出报告服务于**故障分析**，不要求兼容旧版 TXT。
 - GUI 树图标只用 `src/UniversalParser.App/Assets` 的 PNG（嵌入资源，D-027），
   不在代码里画图标；每个菜单命令必须有快捷键并在菜单中显示（D-027）。
@@ -86,6 +88,7 @@
 - 所有读取内存限制必须来自 `ParseLimits` / `ParseContext.Limits`，不得在格式内另建
   不可配置的私有上限；默认值见 D-008。报告导出无总预算；Hex 固定首尾各 128 KiB（D-034）。
 - 不得重新引入解析深度、子节点数、总节点数或解析时长限制（D-032）。
+- 不得在格式内引入“只显示前 N 行/项”之类的私有软上限；表格、标量、box 一律完整输出（D-048）。
 - 探测/长时间读取的 512 KiB 阈值固定，不可配置（D-037）。
 
 ### 资源与错误
@@ -122,7 +125,7 @@
 当前保留：source/range/reader、node/field/diagnostic、engine/registry/session、树校验、
 导出/limits，以及 PSD/PSB、Ogg、FLAC、Blender、Protobuf、NBT 与 PNG CRC 回归。
 
-- 当前 `dotnet test`：**170 passed**。
+- 当前 `dotnet test`：**219 passed**。
 - 不恢复旧的按格式解析测试或 GUI 测试；需要时针对当前代码重写。
 - 新测试必须覆盖真实行为，不能为通过而放宽断言。
 - 框架层改动至少运行 `dotnet build` 与 `dotnet test`；GUI/大文件行为用人工验证补充。
@@ -164,7 +167,7 @@ dotnet publish src/UniversalParser.App/UniversalParser.App.csproj `
   -p:PublishSingleFile=true `
   -p:DebugType=None -p:DebugSymbols=false -o dist
 Remove-Item dist/*.xml -Force
-Rename-Item dist/UniversalParser.exe UniversalParser_1.0.1.exe
+Rename-Item dist/UniversalParser.exe UniversalParser_1.1.0.exe
 Copy-Item universalparser.limits.example.json dist/
 ```
 

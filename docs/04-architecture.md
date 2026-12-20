@@ -11,7 +11,7 @@ UniversalParser.Core/
   Binary/     只读随机访问源、缓冲、端序读取
   Model/      Range、Node、Result、Field、Diagnostic、Limits
   Parsing/    Parser 契约、Context、Registry、Session、Progress
-  Formats/    IsoBmff Riff Ebml Flv Asf Fbx Png Jpeg Midi Psd Ogg Flac Blend Protobuf Nbt Raw Embedded
+  Formats/    IsoBmff Pe Riff Ebml Flv Asf Fbx Png Jpeg Midi Psd Ogg Flac Mp3 Cri Gguf Blend Protobuf Nbt Raw Embedded
   Export/     Forensic report writer
   Statistics/ 不依赖 WinForms 的统计快照
   Validation/ 树不变量校验
@@ -34,9 +34,10 @@ UniversalParser.Tests/   Core 与格式回归测试
   `LastRange` 记录，避免每个新格式重写一套读取工具。
 - `HexFormatting` / `RawIdentifier`：统一十六进制与原始标识符格式化；短字符串使用 `string.Create`
   精确分配，不经过 `StringBuilder` 中间字符串。
-
-格式内的 `Dictionary` 查找表一次性初始化后一律为 `FrozenDictionary`；需要运行时增删的表只在
-初始化函数内使用普通 `Dictionary`，返回前冻结。
+- 格式内的 `Dictionary` 查找表一次性初始化后一律为 `FrozenDictionary`；需要运行时增删的表只在
+  初始化函数内使用普通 `Dictionary`，返回前冻结。
+- `Formats/Png/PngJumbf`：JUMBF（ISO/IEC 19566-5）box framing + 描述字段 + 内嵌文件头；
+  `Formats/Png/PngCbor`：通用 CBOR 结构摘要。两者只服务 PNG `caBX`，不进入 Core 公共 API。
 
 ---
 
@@ -90,7 +91,7 @@ UniversalParser.Tests/   Core 与格式回归测试
 |---|---:|---|
 | `MaxStringBytes` | 4 MiB | 单个字符串 |
 | `MaxBlobBytes` | 256 MiB | 单个 Blob / 解压输出 |
-| `MaxDataLines` | 10,000 | 表格/记录循环 |
+| `MaxDataLines` | 100,000 | 表格/记录循环 |
 
 - `ParseLimits.Default` 是唯一内置来源；`ParseLimitsConfiguration` 可从可执行文件旁的
   `universalparser.limits.json` 读取部分覆盖；解析器只通过 `ParseContext.Limits` 使用。
@@ -98,6 +99,7 @@ UniversalParser.Tests/   Core 与格式回归测试
 - 探测窗口与长时间读取的进度阈值固定 512 KiB，不属于 `ParseLimits`（D-037）。
 - 触发限制时只截断当前字符串/Blob/表格并产生 `LIMIT_STRING`/`LIMIT_BLOB`/`LIMIT_RECORDS`，
   保留已解析结构与原始范围。导出没有总字节限制，也不产生 `LIMIT_EXPORT`（D-034）。
+- 不得另建格式私有软上限：表格行、CBOR 标量、JUMBF box 一律完整输出（D-048）。
 
 ### 2.8 取消与检查点
 
@@ -135,10 +137,10 @@ UniversalParser.Tests/   Core 与格式回归测试
 
 ## 4. 注册与探测
 
-注册表是显式列表：`IsoBmff`、`Jpeg`、`Ogg`、`Blend`、`Png`、`Flac`、`Psd`、`Midi`、`Fbx`、
-`Asf`、`Flv`、`Ebml`、`Riff`、`Nbt`、`Protobuf`、`Raw`（兜底，必须唯一）。
+注册表是显式列表：`IsoBmff`、`Pe`、`Jpeg`、`Ogg`、`Blend`、`Png`、`Flac`、`Psd`、`Midi`、`Mp3`、`CriUsm`、`Gguf`、`Fbx`、`Asf`、`Flv`、`Ebml`、`Riff`、`Nbt`、`Protobuf`、`Raw`（兜底，必须唯一）。
 
 - 强匹配优先；同优先级按注册顺序；`Raw` 永远最后。
+- `PE` 用 172：`MZ` 加 `e_lfanew` 指向的 `PE\0\0` 是纯 magic 判定，高于一切按结构启发式探测的格式。
 - 探测只读有限 header，不构建树；失败不抛异常。
 - 无 magic 的 Protobuf/NBT 使用低优先级（90/95）与结构证据；已有 magic 格式优先。
 - 探测结果写入报告，便于分析误判。
@@ -154,8 +156,11 @@ parent.Range = union(children.Range, explicit gaps)
 ```
 
 - padding 计入节点范围。
-- 未解析区间成为 `Unparsed`/`Padding`/`Trailing` 节点。
+- 未解析区间成为 `Unparsed`/`Padding`/`Trailing` 节点，或在叶子字段里以
+  `<PayloadLength>`/`<UnparsedLength>` 等派生长度显式说明。
 - 截断节点范围是实际可读范围，并有诊断。
+- 已知内容按设计不解码时只保留派生长度条目，不追加“未解码”Note（D-045）；
+  只有真正未知的块/类型/尾部才同时给 Note。
 
 ### 5.2 例外
 

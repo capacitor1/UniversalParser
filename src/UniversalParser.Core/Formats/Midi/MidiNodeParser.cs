@@ -126,7 +126,6 @@ internal static class MidiNodeParser
         {
             var extra = declaredLength - MidiConstants.HeaderDataLength;
             fields.Derived("<ExtraHeaderLength>", extra, node.Range);
-            fields.Note("Bytes after the six standard header fields are not interpreted.", node.Range);
         }
 
         var title = $"MThd '{RawIdentifier.FormatBytes(id)}'";
@@ -211,7 +210,6 @@ internal static class MidiNodeParser
             fields.Raw("status", $"0x{scan.Status:X2}", node.Range);
             fields.Raw("length", scan.DataLength, node.Range);
             fields.Derived("<PayloadLength>", scan.DataLength, node.Range);
-            fields.Note("SysEx payload is not interpreted; the complete bytes remain available in Hex.", node.Range);
             return Result(node, fields, $"{scan.Name} '0x{scan.Status:X2}'");
         }
 
@@ -397,9 +395,11 @@ internal static class MidiNodeParser
                 ParseKeySignature(context, fields, scan);
                 break;
             case MidiConstants.SequencerSpecificMetaType:
-                fields.Note("Sequencer-specific payload is not interpreted.", scanRange(scan));
+                fields.Derived("<PayloadLength>", scan.DataLength, scanRange(scan));
                 break;
             default:
+                // Unassigned meta type: the event body is not identified.
+                fields.Derived("<UnparsedLength>", scan.DataLength, scanRange(scan));
                 fields.Note("Meta event data is not interpreted in this version.", scanRange(scan));
                 break;
         }

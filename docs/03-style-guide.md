@@ -1,7 +1,7 @@
 # 03 — 全局风格指南
 
 > 定义解析结果、字段、节点、诊断、Hex、导出与 GUI 的统一风格。
-> 与 `02-product-decisions.md` 冲突时以 `02` 为准。
+> 与 `02-product-decisions.md` 冲突时以 `02` 为准。适用于 v1.1.0。
 
 ---
 
@@ -97,6 +97,28 @@ size = 1234
 <Note> = Payload is not parsed.
 ```
 
+### 3.5.1 已知内容不解码（D-045）
+
+代码知道数据是什么、但按设计或成本刻意不解析时（`IDAT`/`fdAT`、音视频帧、FBX deflate 数组、
+JPEG 熵编码数据、AVI `LIST:movi`、EBML `SimpleBlock`、ASF Data Packets、FLAC 音频帧、
+PSD 像素、ICC LUT 表、WAVEFORMATEX 扩展等）：
+
+- 不写“is not decoded / is not interpreted / is not parsed”之类 Note；
+- 压缩方式由原始 `Compression`/`Compression method`/`Encoding` 字段表达；
+- 用派生长度条目说明未解释范围：`<PayloadLength>`、`<UnparsedLength>`、
+  `<UnparsedPayloadLength>`、`<DataLength>`、`<SaltLength>` 等；
+- 未解释的子区间必须有字段或显式节点，不得静默丢弃。
+
+只有代码不知道数据是什么时才保留 Note，并同时给出长度条目：
+
+```text
+<UnparsedLength> = 512
+<Note> = Unknown chunk type; the payload is not interpreted.
+```
+
+尾部/填充统一使用 `<trailing data>`、`<zero fill>`、`<unparsed data>` 等合成节点或
+`<UnparsedLength>` 派生条目。
+
 ### 3.6 小体量压缩数据解码（D-011）
 
 只有 PNG `iCCP`、`zTXt`、压缩 `iTXt` 允许有界解码：
@@ -105,7 +127,7 @@ size = 1234
 - 解压结果是非原始值，用尖括号（`<Text>`、`<TextByteLength>`、`<DecompressedProfileLength>`）。
 - 解压失败只报 `INVALID_ENCODING`，不显示猜测内容。
 - 超过 `MaxStringBytes`/`MaxBlobBytes` 只显示前缀并报 `LIMIT_STRING`/`LIMIT_BLOB`。
-- `IDAT`/`fdAT`/FBX 数组/音视频帧仍只显示长度与 Note。
+- `IDAT`/`fdAT`/FBX 数组/音视频帧仍只显示长度，不写“未解码”Note（D-045）。
 
 ---
 

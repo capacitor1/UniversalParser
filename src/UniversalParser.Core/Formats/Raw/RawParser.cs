@@ -63,9 +63,7 @@ public sealed class RawParser : IFormatParser
                 "Data",
                 node.Range,
                 node.Range,
-                ImmutableArray.Create(
-                    Field.Derived("<RawLength>", length),
-                    Field.Note("Raw data is not parsed."))),
+                ImmutableArray.Create(Field.Derived("<RawLength>", length))),
             _ => new NodeParseResult(
                 node.Name,
                 node.Range,

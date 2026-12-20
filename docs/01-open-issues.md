@@ -1,6 +1,6 @@
 # 01 — 剩余限制与已接受风险
 
-> 适用于 v1.0.1。Phase 6/7 的逐项关闭记录已归档到
+> 适用于 v1.1.0。Phase 6/7 的逐项关闭记录已归档到
 > `archive/01-issue-closeout-2026-11-17.md`；完整决策见 `02`。
 
 ---
@@ -36,9 +36,9 @@
 | RIFF | DLS 深层 region/articulation/wave pool；Wwise HIRC 对象体与 DATA 媒体内容；未知 chunk 整块 `Unparsed` |
 | EBML | `SimpleBlock`/`Block`/`BlockVirtual` 整块高熵 `Unparsed`（D-033）；未知元素整块 `Unparsed` |
 | FLV | Enhanced audio；真实 HEVC 码流扫描；音视频 payload 与 AMF3 externalizable body |
-| ASF | Data Packets 不切分；Index Blocks、加密/签名/脚本等未实现对象保持 `Unparsed` + Note |
+| ASF | Data Packets 不切分；Index Blocks、加密/签名/脚本等未实现对象保持 `Unparsed` |
 | FBX | ASCII 交给 Raw；deflate 数组不解压；对象/连接语义不解析；未知 footer 整体 `Unparsed` |
-| PNG | `IDAT`/`fdAT` 不解压；不做像素、色彩管理或跨块一致性校验 |
+| PNG | `IDAT`/`fdAT` 不解压；不做像素、色彩管理或跨块一致性校验；JUMBF `xml`/`uuid`/`jp2c` 与未知 box 保持 `Unparsed` |
 | JPEG | 未注册 APP 整段 `Unparsed`；多段 ICC 不跨段拼接 |
 | ISOBMFF | 冷门 codec 私有 payload 不展开，按 D-017 加 `<Note>`；未知 box `Unparsed` |
 | MIDI | SysEx / Sequencer-Specific payload 只显示长度，不解释内容 |
@@ -48,7 +48,13 @@
 | Blender | 仅无压缩；ZSTD/Gzip 按 Raw；运行时内存块、指针目标、嵌套结构体不解析 |
 | Protobuf | 不加载 `.proto`；enum/packed/map/oneof/默认值等 schema 语义不可恢复 |
 | NBT | 仅无压缩；gzip/zlib NBT 与 MCA/MCR 按 Raw；不解释 Minecraft 业务语义 |
-| 内嵌 | MakerNote / APIC 图像 / 缩略图只标注类型与长度；多段 ICC 不拼接 |
+| MP3 | 音频帧 payload 不解码；free-format 帧没有可计算长度，解析在该处停止；不做 CRC、解码时长校验 |
+| USM | 基本流（MPEG-2/H.264/VP9、ADX/HCA、字幕）不解码；不实现 CRI 的 chunk/HCA 解密，加密 payload 按原始字节显示 |
+| GGUF | 张量权重不解码；不解析 chat_template 的 Jinja 语义；不校验 tensor offset 对齐与重叠 |
+| PE | 节内容（`.text`/`.data` 等）不解码、不反汇编；导入/导出函数名不展开；`.rsrc` 只给资源目录与数据条目，资源内容不解析；CLI 元数据表不展开；不做套壳/熵/可疑度判断；不对 `VirtualSize` 与 `SizeOfRawData` 做跨字段告警；不扫描文件内部寻找嵌入物 |
+| PE（NE/LE） | 只有 `MZ` 而无 `PE\0\0` 时只解析 DOS 头，NE/LE/LX 结构整体 `Unparsed`，仅标题标出签名类型 |
+| 内嵌 | MakerNote / APIC 图像 / 缩略图只标注类型与长度；多段 ICC 不拼接；JUMBF 不做 C2PA 签名/哈希校验 |
+| Note | 上表“不解码”的已知内容不写 Note，只给派生长度（D-045） |
 
 ---
 
@@ -79,7 +85,7 @@
 ## 6. 发布验证
 
 - [x] `dotnet build`：0 warning / 0 error
-- [x] `dotnet test`：170 passed
+- [x] `dotnet test`：219 passed
 - [x] `dotnet format --verify-no-changes`
 - [x] 单文件 framework-dependent 发布到 `dist/`，启动验证通过
 - [x] 支持矩阵与 `05-implementation-history.md` 一致

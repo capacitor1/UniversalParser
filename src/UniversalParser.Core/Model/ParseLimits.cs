@@ -8,7 +8,7 @@ public sealed record ParseLimits
 {
     public int MaxStringBytes { get; init; } = 4 << 20;
     public long MaxBlobBytes { get; init; } = 256L << 20;
-    public int MaxDataLines { get; init; } = 10_000;
+    public int MaxDataLines { get; init; } = 100_000;
 
     public static ParseLimits Default { get; } = new();
 

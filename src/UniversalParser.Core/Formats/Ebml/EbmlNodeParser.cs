@@ -96,11 +96,13 @@ internal static class EbmlNodeParser
                 new SourceRange(header.Offset + header.IdLength, header.SizeLength));
             fields.Derived("<UnparsedLength>", node.Range.Length, node.Range);
             fields.Derived("<PayloadLength>", dataRange.Length, dataRange);
-            fields.Note(
-                EbmlSchema.IsHighEntropyBlock(header.Id)
-                    ? "High-entropy block payload; frame headers and codec bytes are not parsed."
-                    : "Unknown element; the entire block is unparsed.",
-                node.Range);
+            if (!EbmlSchema.IsHighEntropyBlock(header.Id))
+            {
+                // A high-entropy block is a known element whose codec bytes are deliberately skipped;
+                // an element outside the schema really is unidentified data.
+                fields.Note("Unknown element; the entire block is unparsed.", node.Range);
+            }
+
             return Result(node, fields);
         }
 

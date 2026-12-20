@@ -195,9 +195,7 @@ internal static class AsfNodeParser
         }
 
         fields.Derived("<DataPacketRegionLength>", reader.Remaining, reader.CurrentRange);
-        fields.Note(
-            "Data Packets are embedded in the Data Object and are not GUID-delimited objects; they are not split or decoded.",
-            reader.CurrentRange);
+        _ = reader.Skip(reader.Remaining, "Data Packets");
     }
 
     private static void ParseFileProperties(ParseContext context, AsfFieldReader reader, FieldList fields)
@@ -299,8 +297,8 @@ internal static class AsfNodeParser
             }
             else
             {
+                // Stream types other than audio/video are known but have no field layout in this version.
                 fields.Derived("<UnparsedTypeSpecificDataLength>", available, new SourceRange(typeSpecificStart, available));
-                fields.Note("Type-specific data for this stream type is not decoded.", new SourceRange(typeSpecificStart, available));
             }
 
             if (typeSpecificReader.Remaining > 0)
@@ -328,7 +326,6 @@ internal static class AsfNodeParser
             if (available > 0)
             {
                 fields.Derived("<ErrorCorrectionDataLength>", available, reader.CurrentRange);
-                fields.Note("Error Correction Data is not decoded.", reader.CurrentRange);
                 _ = reader.Skip(available, "Error Correction Data");
             }
         }
@@ -397,7 +394,6 @@ internal static class AsfNodeParser
         if (codecDataLength > 0)
         {
             fields.Derived("<CodecDataLength>", codecDataLength, reader.CurrentRange);
-            fields.Note("Codec-specific format data is not decoded.", reader.CurrentRange);
             _ = reader.Skip(codecDataLength, "Codec-specific format data");
         }
     }
@@ -427,14 +423,12 @@ internal static class AsfNodeParser
             }
 
             fields.Derived("<CodecDataLength>", available, reader.CurrentRange);
-            fields.Note("Audio codec-specific data is not decoded.", reader.CurrentRange);
             _ = reader.Skip(available, "Audio codec data");
         }
 
         if (reader.Remaining > 0)
         {
             fields.Derived("<UnparsedTypeSpecificDataLength>", reader.Remaining, reader.CurrentRange);
-            fields.Note("Bytes follow the WAVEFORMATEX structure.", reader.CurrentRange);
             _ = reader.Skip(reader.Remaining, "Remaining audio type-specific data");
         }
     }
@@ -538,10 +532,9 @@ internal static class AsfNodeParser
                         "<EmbeddedStreamPropertiesOffset>",
                         embeddedStart,
                         new SourceRange(embeddedStart, AsfConstants.ObjectHeaderLength));
-                    fields.Note(
-                        embeddedId == AsfConstants.StreamPropertiesObject
-                            ? "The embedded Stream Properties Object is not expanded as a child node."
-                            : "Bytes follow the Payload Extension Systems; they are not decoded.",
+                    fields.Derived(
+                        "<EmbeddedStreamPropertiesLength>",
+                        reader.Remaining,
                         reader.CurrentRange);
                 }
             }
@@ -549,7 +542,6 @@ internal static class AsfNodeParser
         else if (reader.Remaining > 0)
         {
             fields.Derived("<UnparsedLength>", reader.Remaining, reader.CurrentRange);
-            fields.Note("The remaining Extended Stream Properties bytes are not decoded.", reader.CurrentRange);
         }
 
         if (hasFlags)
@@ -625,7 +617,6 @@ internal static class AsfNodeParser
         if (reader.Remaining > 0)
         {
             fields.Derived("<UnparsedLength>", reader.Remaining, reader.CurrentRange);
-            fields.Note("Bytes follow the five Content Description strings.", reader.CurrentRange);
         }
     }
 
@@ -676,7 +667,6 @@ internal static class AsfNodeParser
         if (reader.Remaining > 0)
         {
             fields.Derived("<UnparsedLength>", reader.Remaining, reader.CurrentRange);
-            fields.Note("Bytes follow the Content Descriptors.", reader.CurrentRange);
         }
     }
 
@@ -741,7 +731,6 @@ internal static class AsfNodeParser
         if (reader.Remaining > 0)
         {
             fields.Derived("<UnparsedLength>", reader.Remaining, reader.CurrentRange);
-            fields.Note("Bytes follow the Description Records.", reader.CurrentRange);
         }
     }
 
@@ -839,7 +828,6 @@ internal static class AsfNodeParser
     private static void ParsePadding(FormatNode node, FieldList fields)
     {
         fields.Derived("<PaddingLength>", Math.Max(0, node.Range.Length - AsfConstants.ObjectHeaderLength), node.Range);
-        fields.Note("Padding Data is not decoded.", node.Range);
     }
 
     private static void ParseSimpleIndex(AsfFieldReader reader, FieldList fields, ParseLimits limits)
@@ -882,7 +870,6 @@ internal static class AsfNodeParser
         if (reader.Remaining > 0)
         {
             fields.Derived("<UnparsedLength>", reader.Remaining, reader.CurrentRange);
-            fields.Note("Bytes follow the Index Entries.", reader.CurrentRange);
         }
     }
 
@@ -922,18 +909,17 @@ internal static class AsfNodeParser
         if (reader.Remaining > 0)
         {
             fields.Derived("<UnparsedIndexDataLength>", reader.Remaining, reader.CurrentRange);
-            fields.Note("Index Blocks are not decoded.", reader.CurrentRange);
         }
     }
 
     private static void ParseUnparsedObject(FormatNode node, AsfFieldReader reader, FieldList fields)
     {
         fields.Derived("<UnparsedLength>", reader.Remaining, reader.CurrentRange);
-        fields.Note(
-            node.Name.StartsWith("UnknownObject", StringComparison.Ordinal)
-                ? "The ASF object GUID is not defined by the supported specification."
-                : "This ASF object is defined by the specification but is not decoded by this version.",
-            node.Range);
+        if (node.Name.StartsWith("UnknownObject", StringComparison.Ordinal))
+        {
+            // The GUID is not in the supported specification, so the object body is unidentified.
+            fields.Note("The ASF object GUID is not defined by the supported specification.", node.Range);
+        }
     }
 
     private static void AddValueField(
@@ -1018,9 +1004,6 @@ internal static class AsfNodeParser
     {
         var fields = new FieldList(int.MaxValue);
         fields.Derived("<UnparsedLength>", node.Range.Length, node.Range);
-        fields.Note(
-            "Data Packet bytes are embedded payload, not GUID-delimited ASF objects; they are not split or decoded.",
-            node.Range);
         return Result(node, fields);
     }
 

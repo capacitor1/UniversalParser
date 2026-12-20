@@ -13,6 +13,10 @@
 - 诊断只针对格式本身：截断、长度、签名、块内枚举、块内 CRC；不检查跨块/跨字段语义（D-028）。
 - 节点范围默认覆盖 padding；例外必须在本文件记录。
 - 块身份值（4CC/GUID/marker/节点名）已在标题中，字段区不重复。
+- 已知内容按设计不解码时，不写“未解码/未解析”Note（D-045）；压缩/加载方式由原始
+  compression 字段表达，剩余未解释范围用 `<UnparsedLength>`/`<PayloadLength>`/
+  `<UnparsedPayloadLength>`/`<trailing data>` 等派生条目显式说明。只有真正未知的块、
+  未知 GUID/4CC/类型或未知尾部保留 Note。
 - 文本统一按 `03-style-guide.md` §7.1：保留 `\0`/换行/控制转义；有编码标识按标识解码，
   非法字节显示 `\xNN`；无标识先 UTF-8 再 Windows-1252。4CC/签名字节身份仍用 Latin-1。
 - 根节点显示格式全称（D-014）；Hex 只按当前节点范围渲染，不读下一个块。
@@ -240,7 +244,7 @@ ByteArray 只读有界 Hex；文本受 `MaxStringBytes`，值数量受 `MaxDataL
 
 ```text
 IHDR PLTE IDAT IEND tRNS cHRM gAMA iCCP sBIT sRGB cICP mDCV cLLI bKGD hIST pHYs sPLT
-eXIf tIME tEXt zTXt iTXt acTL fcTL fdAT oFFs
+eXIf tIME tEXt zTXt iTXt acTL fcTL fdAT oFFs caBX
 ```
 
 未列出的已知/未知类型保持 `Unparsed`，只显示 Note。
@@ -279,6 +283,27 @@ IEND 后字节 → `<trailing data>` + `TRAILING_DATA`。
 
 **APNG**：`acTL`/`fcTL`/`fdAT` 作为普通 chunk，不组装帧；`num_plays = 0` 为无限循环；
 `delay_den = 0` 视为 100；不检查帧与默认图/序号的语义一致性。
+
+**caBX（JUMBF / C2PA，D-044）**：
+
+- `caBX` 是辅助、私有、not-safe-to-copy 块，内容为 ISO/IEC 19566-5 JUMBF box 序列；作为
+  `Container`，其 box 成为子节点，chunk 字段只给 `Length`、`<PayloadLength>`、
+  `<JumbfBoxCount>`、`<DescriptionBoxCount>` 与 `CRC`。
+- JUMBF box = `LBox`(4 BE) + `TBox`(4) + payload；`LBox == 1` 用 8 字节 `XLBox`，
+  `LBox == 0` 延伸到父范围末尾；`LBox < 8` 为非法长度。
+- `jumb` 为 `Container`，其余已知类型为叶子；已知类型：`jumb`/`jumd`/`cbor`/`json`/`bfdb`/
+  `bidb`/`c2sh`。`xml`/`uuid`/`jp2c` 与其他类型保持 `Unparsed` + Note + `<UnparsedLength>`。
+- `jumd` 字段：`Type`（UUID 文本）、`<TypeName>`（`c2pa`/`c2ma`/`c2as`/`c2cl`/`c2cs`/
+  `cbor` 等前缀映射，私有类型显示原始字节）、`Toggles`（0x01 Requestable / 0x02 Label /
+  0x04 ID / 0x08 Signature / 0x10 Private field）、`Label`、`ID`、`Signature`、`Private`；
+  `c2sh` 私有 box 另给 `<Salt>`。
+- `cbor` 内容用通用 CBOR 摘要（RFC 8949）：按路径输出 `<CBOR:key>`/`<CBOR:key[n]>`，
+  文本、字节前缀、无符号/负整数、`true`/`false`/`null` 原样显示；不解释 C2PA 断言、
+  不验证签名、不做哈希校验。标量、集合项与嵌套层级全部输出（D-048）；32/256 字节只是
+  显示前缀。
+- `bfdb` 字段：`Control`（0x01 file name present、0x02 external reference）、`Media Type`、
+  可选 `File Name`；`bidb` 只给 `<EmbeddedFileDataLength>`。
+- 不校验 `caBX` 与 `IDAT` 的绑定关系，也不检查 JUMBF 描述签名与内容哈希是否一致（D-028）。
 
 ---
 
@@ -591,7 +616,220 @@ String = u16 长度 + UTF-8；List = u8 元素类型 + i32 元素数 + 无名称
 
 ---
 
-## 17. RawData
+## 17. MPEG Audio (MP3)
+
+**规范**：ISO/IEC 11172-3（MPEG-1 Audio）、ISO/IEC 13818-3（MPEG-2 Audio）、ID3v2.2/2.3/2.4、
+ID3v1/1.1、APEv2。
+
+**命名**：parser `mp3`，根 `MPEG Audio Layer III`；树只有 `ID3v2`、`AudioFrames`、
+`ID3v1`/`ID3v1 extended`/`APEv2` 和 `<unparsed data>`。帧节点 `Frame[n]`，首个 VBR 帧为
+`VbrHeader`。字段用规范位域名（`Version`、`Layer`、`Bitrate`、`Sampling frequency`、
+`Channel mode`…），派生 `<FrameLength>`/`<SamplesPerFrame>`/`<FrameDurationSeconds>`。
+
+**结构**：
+
+- 可选 `ID3v2`：`ID3` + 版本(2) + flags(1) + 4 字节 synchsafe size；v2.4 的 footer flag
+  额外加 10 字节。内容交给共享 `Id3Parser`。
+- 帧：`FrameSync`(11 bit) + version(2) + layer(2) + protection(1) + bitrate_index(4) +
+  sampling_index(2) + padding(1) + private(1) + channel_mode(2) + mode_extension(2) +
+  copyright(1) + original(1) + emphasis(2)。
+- 可选尾部标签：`TAG` 128 字节（ID3v1/1.1）、`TAG+` 227 字节（ID3v1 extended）、
+  `APETAGEX` footer 32 字节（APEv2，flags bit 31 表示带 32 字节 header）。
+
+**帧长**：Layer I 为 `(12 * bitrate / samplerate + padding) * 4`；Layer II 为
+`144 * bitrate / samplerate + padding`；Layer III 为 `144 * bitrate / samplerate + padding`
+（MPEG-1）或 `72 * bitrate / samplerate + padding`（MPEG-2/2.5）。每帧样本数 384（L1）/
+1152（L2）/ 1152 或 576（L3）。
+
+**VBR 头**：`Xing`/`Info` 位于头部后 `4 + side_information` 字节（MPEG-1 单声道 17、非单声道 32；
+MPEG-2 单声道 9、非单声道 17）；`VBRI` 固定在头部后 36 字节。只读取声明的
+`Frames`/`Bytes`/`Quality`，TOC 记为 `<TableOfContentsLength>`。
+
+**探测**：无强制 magic。有 `ID3` 标签时，跳过标签（含最多 4 KiB 零填充）后必须命中合法帧头；
+无标签时要求**两个**连续帧头，避免高熵数据误判。`ProbePriority = 115`。
+
+**已知坑**：`bitrate_index = 0`（free format）没有可计算长度，报 `INVALID_LENGTH` 并停止帧链；
+`bitrate_index = 15`、version/layer 保留值直接判为非法帧头；frame sync 是 11 bit，不是 12 bit；
+按 `bitrate_index` 查表时 Layer I/II 与 Layer III 表不同，MPEG-2/2.5 与 MPEG-1 表也不同；
+ID3v1 字段是空格或 NUL 填充的固定宽度文本；ID3v1.1 用 comment 最后两字节表示 track；
+APEv2 全部为 little-endian，tag size 已包含 footer。
+
+---
+
+## 18. CRI USM (Sofdec2)
+
+**规范**：非公开格式，依据社区逆向资料（MultimediaWiki、ReverseEngineering.wiki 的
+Format:CRI USM / Format:CRI UTF table、vgmstream `crid.c`/`cri_utf.c`、FFmpeg `usmdec.c`）。
+
+**命名**：parser `usm`，根 `CRI USM (Sofdec2)`；chunk 节点 `CridHeader`/`VideoChunk`/
+`AudioChunk`/`AlphaChunk`/`SubtitlesChunk`；`@UTF` 表为 `CriTable`。字段用资料中的原始键名
+（`Length`、`HeaderSize`、`PaddingSize`、`ChannelNumber`、`ChunkType`、`FrameTime`、
+`FrameRate`）。
+
+**结构**：每个 chunk = 8 字节前缀 + 声明长度：
+
+```text
+0x00 ChunkSignature  4CC  "CRID" / "@SFV" / "@SFA" / "@ALP" / "@SBT"
+0x04 Length          u32  BE，不含这 8 字节前缀，含 header + payload + padding
+0x08 HeaderSize      u16  BE，从 0x08 起算；payload 起点 = offset + 8 + HeaderSize
+0x0A PaddingSize     u16  BE，chunk 末尾填充
+0x0C ChannelNumber   u8
+0x0D (empty)         u8
+0x0E ChunkType       u16  BE；0 data / 1 header / 2 comment / 3 seek
+0x10 FrameTime       u32  BE
+0x14 FrameRate       u32  BE（通常 30000，即 30 fps × 1000）
+0x18 reserved        8 bytes
+```
+
+**@UTF 表**：`@UTF`(4) + `Size`(u32，含 8 字节前缀) + `Version`(u16，0/1) + `RowsOffset`(u16，
++8) + `StringsOffset`(u32，+8) + `DataOffset`(u32，+8) + `NameOffset`(u32，相对字符串池) +
+`ColumnCount`(u16) + `RowWidth`(u16) + `RowCount`(u32)；schema 从 0x20 起，每列 1 字节
+`flags|type` + u32 列名偏移。`flags`：0x10 name、0x20 constant（值在 schema 内）、0x40 row
+（值在行内）。`type`：0x00 u8、0x01 s8、0x02 u16、0x03 s16、0x04 u32、0x05 s32、0x06 u64、
+0x07 s64、0x08 float、0x09 double、0x0A string、0x0B data(offset+size)、0x0C 128-bit。
+section 顺序 schema → rows → strings → data。
+
+**已知表**：
+
+| 表名 | 位置 | 关键列 |
+|---|---|---|
+| `CRIUSF_DIR_STREAM` | CRID 头块 | `stmid`（`@SFV`=1079199318、`@SFA`=1079199297、`@ALP`=1079199299、`@SBT`=1079199316）、`chno`、`filename`、`filesize`、`minbuf`、`avbps` |
+| `VIDEO_HDRINFO` | 每个 `@SFV`/`@ALP` header 块 | `width`/`height`、`mpeg_codec`（1 MPEG-1、5 H.264、9 VP9）、`total_frames`、`framerate_n`/`framerate_d`、`alpha_type`、`ixsize` |
+| `AUDIO_HDRINFO` | 每个 `@SFA` header 块 | `audio_codec`（2 ADX、4 HCA）、`sampling_rate`、`total_samples`、`num_channels`、`ambisonics`、`channel_config` |
+| `VIDEO_SEEKINFO` | `@SFV` seek 块 | `ofs_byte`、`ofs_frmid`、`num_skip`、`resv` |
+| `AUDIO_HEADER` | `@SFA` seek 块 | `hca_header` 变长数据 |
+
+**范围与行数**：chunk 节点覆盖从签名到 `Length` 末尾（含 padding）；header/seek 块的
+`@UTF` 表节点覆盖表本体，表后还有对齐字节时生成 `<padding>` 节点。`ChunkType = 2` 的块是
+纯文本注释（如 `#HEADER END     ===============`），不是 `@UTF` 表，不产生 Note。
+
+`@UTF` 表的所有声明行完整输出（`Row[0..n-1]`），无格式内行数上限（D-048）；只有声明
+`RowCount × RowWidth` 超出 rows section 时才报 `SCHEMA_MISMATCH` 并改用可容纳的行数
+（格式错误，不是显示裁剪）。`schema`/`string pool` 的读取只受 `ParseLimits`（D-008）约束。
+
+**限制**：不解析基本流（MPEG-2/H.264/VP9 视频、ADX/HCA 音频、字幕）；不实现任何解密——
+加密 chunk 的 payload 按原始字节显示；不做 `@UTF` 表之间的引用校验、不做 `avbps` 与实际
+字节数的语义校验（D-028）。
+
+**已知坑**：`HeaderSize` 从 0x08 起算，payload 起点是 `offset + 8 + HeaderSize`（CRID 头实际
+为 `offset + 0x20`）；`Length` 不含 8 字节前缀但含 padding；`RowOffset` 用 +8 修正后才是表内
+绝对偏移；`RowWidth` 可能小于所有行内列的宽度和（HCA v3 之后的 bug），行内读取只按列偏移
+定位、不假设总宽；`String` 列的 4 字节是字符串池偏移，不是长度；`Data` 列是 offset+size 两
+个 u32。
+
+---
+
+## 19. GGUF (GGML Universal File)
+
+**规范**：ggml-org/ggml `docs/gguf.md`；类型码以 `include/ggml.h` 的 `enum ggml_type` 为准，
+块大小参考 `ggml-common.h` 的 `type_traits`。
+
+**命名**：parser `gguf`，根 `GGUF (GGML Universal File)`（有 architecture 时标题为
+`GGUF (<arch>)`）；节点 `Header`、`Metadata`、`TensorInfo`、`TensorData`、`<padding>`。
+字段用规范原始键名（`version`、`tensor_count`、`metadata_kv_count`、`key`、`value_type`、
+`value`、`name`、`n_dimensions`、`dimensions[n]`、`type`、`offset`）。
+
+**结构**：
+
+```text
+0x00 magic             "GGUF"（4 字节）
+0x04 version           u32；当前文档版本 3
+0x08 tensor_count      u64
+0x10 metadata_kv_count u64
+0x18 metadata_kv[]     key(u64 长度 + UTF-8) + value_type(u32) + value
+     tensor_info[]     name + n_dimensions(u32) + dimensions[n](u64) + type(u32) + offset(u64)
+     _padding[]        补齐到 general.alignment（默认 32，必须是 8 的倍数）
+     tensor_data[]     张量权重；每项 offset 相对 tensor_data 起点且按 alignment 对齐
+```
+
+**元数据类型**：0 u8、1 i8、2 u16、3 i16、4 u32、5 i32、6 f32、7 bool、8 string、
+9 array（元素类型 u32 + 数量 u64，允许嵌套）、10 u64、11 i64、12 f64。
+
+**字节序**：文档说明模型默认 little-endian，且当前没有标记可识别 big-endian。实现用
+`version` 字在哪种字节序下落在 1..3 来决定，而不是猜测。
+
+**张量类型**：0 F32、1 F16、2 Q4_0、3 Q4_1、6 Q5_0、7 Q5_1、8 Q8_0、9 Q8_1、10 Q2_K、
+11 Q3_K、12 Q4_K、13 Q5_K、14 Q6_K、15 Q8_K、16–23 IQ 系列、24–27 I8/I16/I32/I64、28 F64、
+29 IQ1_M、30 BF16、34 TQ1_0、35 TQ2_0、39 MXFP4、40 NVFP4、41 Q1_0、42 Q2_0、43 F8_E4M3。
+派生 `<ElementCount>`、`<BitsPerWeight>`、`<WeightDataLength>`（按块布局推算；未知类型不猜）。
+
+**限制**：不读取或解码张量权重；不解析 `tokenizer.chat_template` 的 Jinja 语义、不做 tokenizer
+行为模拟；不校验 `offset` 是否真的对齐、不校验张量数据是否互相重叠（D-028）。
+
+**已知坑**：`version` 是 u32、`tensor_count`/`metadata_kv_count` 是 u64，从 magic 之后读取时
+必须先消费 version，否则后续字段整体错位 4 字节；`n_dimensions` 文档上限为 4；metadata 数组
+可以嵌套；`general.alignment` 缺省是 32，不是 1；tensor `offset` 相对 `tensor_data`，不是
+文件绝对偏移；数组元素全部输出，截断只可能来自 `ParseLimits.MaxDataLines`（D-008）。
+
+---
+
+## 20. PE/COFF（EXE / DLL）
+
+**规范**：Microsoft PE Format（PE and COFF Specification，当前 Win32 PE 文档），常量与结构名
+来自 `WINNT.H`。资源目录三级结构见同一文档的 Resource Directory 一节。
+
+**命名**：parser `pe`，根 `Portable Executable (PE)`（有 COFF 头时标题为 `PE (<Machine>)`，
+纯 DOS 映像为 `MZ (DOS executable)` 或 `MZ (New Executable (16-bit) header)`）。
+
+**结构**：
+
+```text
+0x00 DosHeader             IMAGE_DOS_HEADER，0x40 字节
+     DosStub               e_lfanew 之前的字节（可含 Rich header，不解析）
+     Signature             "PE\0\0"
+     CoffHeader            IMAGE_FILE_HEADER，0x14 字节
+     OptionalHeader        IMAGE_OPTIONAL_HEADER32 (0x60) / 32+ (0x70)
+     ExportTable …         16 个 IMAGE_DATA_DIRECTORY，每个 8 字节
+     SectionHeader[n]      IMAGE_SECTION_HEADER，每个 0x28 字节
+     <padding>             头部末尾到第一节之间的文件对齐空隙
+     .text / .data …       按 PointerToRawData 排序的节原始字节
+     <overlay>             最后一节之后、不属于任何节的字节
+```
+
+**可选头**：`Magic` 为 `0x10B` 用 PE32 偏移，`0x20B` 用 PE32+ 偏移（`ImageBase` 与
+`SizeOfStack*`/`SizeOfHeap*` 宽度不同，PE32 另有 `BaseOfData`）。其他 magic 只显示 raw 值并给
+`INVALID_SIGNATURE` Note，`SizeOfOptionalHeader` 声明的字节整体保持 `Unparsed`。
+
+**数据目录**：节点名用规范名（`ExportTable`、`ImportTable`、`ResourceTable`、`ExceptionTable`、
+`CertificateTable`、`BaseRelocationTable`、`Debug`、`Architecture`、`GlobalPtr`、`TlsTable`、
+`LoadConfigTable`、`BoundImport`、`ImportAddressTable`、`DelayImportDescriptor`、
+`ClrRuntimeHeader`、`Reserved`）。字段是原始 `VirtualAddress`/`Size`，派生的 `<FileOffset>`
+来自 RVA→节映射。**证书表是唯一存文件偏移的目录**，不得走 RVA 换算。
+
+**RVA → 文件偏移**：先看 `SizeOfHeaders` 内的头部映射，再按 `VirtualAddress` +
+`max(VirtualSize, SizeOfRawData)` 找节，`delta >= SizeOfRawData` 表示落在节的零填充尾部、
+没有文件字节。任何一步找不到都不报警：只显示 RVA，不产生诊断（D-028）。
+
+**`.rsrc` 独立节点**：资源节是 `Container`，子节点按物理偏移排序平铺，因为资源目录是
+“目录项 → 偏移”的前向引用而不是嵌套字节范围：
+
+- `ResourceDirectory`：0x10 字节头 + `(NumberOfNamedEntries + NumberOfIdEntries)` 个 8 字节项；
+- `ResourceString`：以 `0x8000_0000` 标记指向的 UTF-16LE 名字（WORD 字符数 + 字符）；
+- 数据条目：节点名是资源路径 `RT_ICON/1/1033`（第一级映射为 `RT_*`，第三级是 LCID），
+  字段是 `OffsetToData`/`Size`/`CodePage`/`Reserved` 与派生 `<FileOffset>`/`<Language>`；
+- 其余字节（资源内容、对齐、空隙）一律 `<unparsed data>`。
+
+目录按 `Level` 展开类型/名称/语言三层；每一层都做重复偏移去重，避免共享目录被走两遍。
+
+**纯 DOS / NE 映像**：`MZ` 之后 `e_lfanew` 不指向 `PE\0\0` 时，只把 DOS 头作为结构节点，
+其余整块 `<unparsed data>`，并给一条 `UNPARSED_PAYLOAD` Note 说明签名不匹配。
+`e_lfanew` 处是 `NE`/`LE`/`LX` 时只在标题标出签名类型（`New Executable (16-bit)` 等），
+16 位结构本身不解析。
+
+**已知坑**：`e_lfanew` 必须 ≥ 0x40 且 ≤ 文件长度 − 4，否则是 DOS 程序；`SizeOfOptionalHeader`
+可能小于 magic 对应的固定长度，此时节表仍按固定长度定位，避免整体错位；节的
+`PointerToRawData` 不与表顺序一致时按偏移排序，重叠部分被裁剪以维持兄弟节点不重叠；
+节声明的 `SizeOfRawData` 超出文件时截断并报 `TRUNCATED_PAYLOAD`；`NumberOfRvaAndSizes`
+可以小于 16，也可以大于实际声明的可选头空间，两者都以 `SizeOfOptionalHeader` 为准。
+
+**明确不做**：不反汇编或解码指令；不展开导入/导出函数名与 thunk 链；不解析资源内容
+（图标、版本、清单都只是数据条目）；不展开 CLI 元数据表；不做套壳/熵/可疑度判断；
+不扫描文件内部寻找嵌入物；不对 `VirtualSize` 与 `SizeOfRawData` 的关系、节重叠、
+目录指向的实际内容做跨字段校验（D-028、D-050）。
+
+---
+
+## 21. RawData
 
 - 无规范；未知格式/损坏文件兜底，不抛异常。
 - 根节点下单个 `Data` 节点，覆盖整个文件；仍遵守惰性读取，不整块进内存。
@@ -599,11 +837,11 @@ String = u16 长度 + UTF-8；List = u8 元素类型 + i32 元素数 + 无名称
 
 ---
 
-## 18. 内嵌 ID3 / EXIF / ICC
+## 22. 内嵌 ID3 / EXIF / ICC
 
 不是顶层探测目标，由容器在对应位置调用。
 
-**ID3v2**：入口 RIFF `id3 `（WAVE）；支持 v2.2/2.3/2.4、tag header/extended header/footer/
+**ID3v2**：入口 RIFF `id3 `（WAVE）、MP3 文件头；支持 v2.2/2.3/2.4、tag header/extended header/footer/
 frames（`frame[n].`）；synchsafe 尺寸、unsynchronisation、帧编码；压缩/加密帧只保留 payload；
 v2.4 优先按 synchsafe，合法帧边界时才接受普通 BE；CHAP/CTOC 子帧复用帧循环；
 APIC 只标注类型与长度。文本按帧的 encoding 字节解码；非法序列显示 `\xNN`，
@@ -628,7 +866,7 @@ ui08/dtim/meas/view/chrm` 解析为字段；LUT 类只解析通道数、矩阵�
 
 ---
 
-## 19. 格式状态
+## 23. 格式状态
 
 | 格式 | 状态 | 备注 |
 |---|---|---|
@@ -638,7 +876,7 @@ ui08/dtim/meas/view/chrm` 解析为字段；LUT 类只解析通道数、矩阵�
 | FLV | 稳定 | Enhanced audio 未展开；Multitrack/AMF3 已支持 |
 | ASF | 稳定 | Data Packets 不切分；Index Blocks 未展开 |
 | FBX | 稳定 | 32/64 位记录；deflate 数组只记长度；footer framing 可选展开 |
-| PNG | 稳定 | CRC 按需（含 IDAT/fdAT）；`eXIf`、`iCCP`、`cICP`、`mDCV`/`cLLI` |
+| PNG | 稳定 | CRC 按需（含 IDAT/fdAT）；`eXIf`、`iCCP`、`cICP`、`mDCV`/`cLLI`；`caBX` JUMBF/C2PA |
 | JPEG | 稳定 | APPn 按 Identifier；Exif/XMP/8BIM/单段 ICC |
 | ISOBMFF | 稳定 | 最大；ASC/SPS/PPS/FLAC/fdel/alis 已补全 |
 | MIDI | 稳定 | `MThd`/`MTrk`、逐事件、running status/SysEx/meta |
@@ -648,4 +886,8 @@ ui08/dtim/meas/view/chrm` 解析为字段；LUT 类只解析通道数、矩阵�
 | Blender | 稳定（无压缩） | 块序列 + SDNA；其余内存块 `Unparsed`；ZSTD/Gzip 按 Raw |
 | Protobuf | 稳定（启发式） | 无 `.proto`；文本/嵌套消息/字节分类是显示启发式 |
 | NBT | 稳定（无压缩） | 12 种 tag；压缩 NBT/MCA 按 Raw |
+| MP3 | 稳定 | ID3v2/ID3v1/APEv2 边界 + 逐帧头；Xing/Info/VBRI 头识别；payload 不解码 |
+| USM | 稳定 | CRID + @SFV/@SFA/@ALP/@SBT；@UTF 表；基本流不解码；不实现解密 |
+| GGUF | 稳定 | Header + metadata + tensor info + 对齐后的 TensorData；权重不解码 |
+| PE | 稳定 | 头链 + 节表 + 每节原始字节 + overlay；`.rsrc` 目录树；节内容不解码；仅 `MZ` 时只解析 DOS 头 |
 | ID3/EXIF/ICC | 稳定 | 内嵌解析器，不做顶层探测 |

@@ -370,6 +370,8 @@ internal static class IccProfileParser
                     ParseLutAtoB(start, size, prefix);
                     break;
                 default:
+                    // Tag type is not in the documented ICC set, so its payload layout is unknown.
+                    Derived($"<{prefix}UnparsedLength>", Math.Max(0, size - TagTypeHeaderLength), start + TagTypeHeaderLength, size - TagTypeHeaderLength);
                     _fields.Note(
                         string.Create(
                             CultureInfo.InvariantCulture,
@@ -1002,7 +1004,7 @@ internal static class IccProfileParser
             ParseMatrix(data, prefix);
             Derived($"<{prefix}InputTableEntries>", 256, data.Position, data.Remaining);
             Derived($"<{prefix}OutputTableEntries>", 256, data.Position, data.Remaining);
-            _fields.Note("The lut8Type input, CLUT and output tables are not expanded.", Range(start, size));
+            Derived($"<{prefix}TableDataLength>", data.Remaining, data.Position, data.Remaining);
         }
 
         private void ParseLut16(int start, int size, string prefix)
@@ -1028,7 +1030,7 @@ internal static class IccProfileParser
                 return;
             }
 
-            _fields.Note("The lut16Type input, CLUT and output tables are not expanded.", Range(start, size));
+            Derived($"<{prefix}TableDataLength>", data.Remaining, data.Position, data.Remaining);
         }
 
         private void ParseLutAtoB(int start, int size, string prefix)
@@ -1122,9 +1124,7 @@ internal static class IccProfileParser
                 }
             }
 
-            _fields.Note(
-                "Referenced B/M/A curve data and CLUT samples are not expanded in this version.",
-                Range(start, size));
+            Derived($"<{prefix}TagDataLength>", size, start, size);
         }
 
         private void ParseMatrix(IccCursor data, string prefix)

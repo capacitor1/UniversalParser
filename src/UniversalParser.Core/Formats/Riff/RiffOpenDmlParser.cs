@@ -92,6 +92,9 @@ internal sealed class RiffOpenDmlParser
 
         if (!knownLayout)
         {
+            // The declared DWORD layout is not a documented OpenDML variant, so the entry meaning is
+            // unknown; the raw DWORD rows below remain the authoritative view.
+            _context.Fields.Derived("<UnparsedIndexLayoutLength>", arrayRange.Length, arrayRange);
             _context.Fields.Note("This index layout is not interpreted; bounded raw DWORD entries are shown.", arrayRange);
         }
 

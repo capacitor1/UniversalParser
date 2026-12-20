@@ -141,10 +141,6 @@ internal static class FbxNodeParser
         }
 
         fields.Derived("<FooterLength>", node.Range.Length, node.Range);
-        fields.Note(
-            "Footer structure follows the observed FBX layout (footer id, version echo, zero fill, trailer); "
-            + "the footer id derivation is not documented and is shown as opaque bytes.",
-            node.Range);
         return Result(node, fields);
     }
 
@@ -170,9 +166,6 @@ internal static class FbxNodeParser
 
                     fields.Raw("Footer ID", HexFormatting.Format(bytes, 16), node.Range);
                     fields.Derived("<FooterIdLength>", node.Range.Length, node.Range);
-                    fields.Note(
-                        "The 16-byte footer code is opaque; no universal, publicly specified decoding is available.",
-                        node.Range);
                 }
                 else
                 {
@@ -577,9 +570,7 @@ internal static class FbxNodeParser
         }
         else if (encoding == 1)
         {
-            fields.Note(
-                $"{prefix} is deflate-compressed; the array data is not decoded.",
-                dataRange);
+            fields.Derived($"{prefix}<PayloadLength>", dataRange.Length, dataRange);
         }
         else
         {
