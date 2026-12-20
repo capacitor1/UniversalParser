@@ -22,6 +22,7 @@
 | 发布 | 2026-11-19 | v1.0.1 本地发布：`dist/UniversalParser_1.0.1.exe` + limits 示例；未做 git 提交 |
 | 发布收尾 | 2026-11-19 | 手动审查通过后推送 `cce6ec8` 与 `v1.0.1`，发布 GitHub Release 两个附件；校验哈希与启动，保留 Issue #1 正文并补充关闭评论 |
 | v1.1.0 | 2026-12-20 | PNG `caBX`：JUMBF box 树 + `jumd` 描述字段 + CBOR 摘要（D-044）；移除已知内容的“未解码”Note，统一用 `<PayloadLength>`/`<UnparsedLength>` 条目（D-045）；MP3：ID3v2 + 逐帧头链 + ID3v1/APEv2 + Xing/Info/VBRI（D-046）；CRI USM：CRID + `@SFV`/`@SFA`/`@ALP`/`@SBT` 与 `@UTF` 表（D-047）；取消格式内私有软上限，`MaxDataLines` 默认 100,000（D-048）；GGUF：Header/metadata/tensor info/TensorData（D-049）；PE/COFF：头链 + 数据目录 + 节表 + 各节原始字节 + `<overlay>`、`.rsrc` 资源目录（D-050） |
+| 发布 | 2026-12-21 | v1.1.0 正式发布：源码提交 `aaa84e9` 与 `v1.1.0` 标签已推送；GitHub Release 两个附件核对一致 |
 
 Phase 6 起测试范围收缩为框架底层与部分格式回归；不再保留旧格式/GUI 测试。
 当前 `dotnet test` 为 **219 passed**。

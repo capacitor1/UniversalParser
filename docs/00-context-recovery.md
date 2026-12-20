@@ -66,6 +66,9 @@ FLAC  Blender .blend (uncompressed)  Protocol Buffers  Minecraft NBT (uncompress
 - v1.0.1 源码提交 `cce6ec8` 与标签 `v1.0.1` 已推送；
   [GitHub Release](https://github.com/capacitor1/UniversalParser/releases/tag/v1.0.1)
   附件与本地 `dist/` 哈希一致；[Issue #1](https://github.com/capacitor1/UniversalParser/issues/1) 已按确认范围关闭。
+- v1.1.0 源码提交 `aaa84e9` 与标签 `v1.1.0` 已推送；
+  [GitHub Release](https://github.com/capacitor1/UniversalParser/releases/tag/v1.1.0) 已发布并确认为 latest，
+  两个附件大小与 SHA-256 均与本机 `dist/` 一致。
 - `dotnet build` 0 warning / 0 error（`AnalysisLevel=latest-all`）；`dotnet test` **219 passed**；
   `dotnet format --verify-no-changes` 通过。
 - 测试只用内存构造样本；`fixtures/` 只放临时真实样本，验证后删除。

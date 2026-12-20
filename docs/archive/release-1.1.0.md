@@ -1,6 +1,6 @@
 # UniversalParser v1.1.0 发布记录
 
-> 日期：2026-12-21 · 类型：本地发布（未做 git 提交/推送）
+> 日期：2026-12-21 · 类型：正式发布（源码提交 + `v1.1.0` 标签 + GitHub Release）
 
 ## 产物
 
@@ -141,6 +141,16 @@ Copy-Item universalparser.limits.example.json dist\
   不做套壳/熵判断；仅有 `MZ` 时只给 DOS 头。
 - 其余限制见 `docs/01-open-issues.md`。
 
-## 尚未完成
+## GitHub 发布（2026-12-21）
 
-- 尚未提交 git、未打标签、未发布 GitHub Release；发布后本节改为发布状态。
+- 源码提交 [`aaa84e9`](https://github.com/capacitor1/UniversalParser/commit/aaa84e9d388a728733ef831c0ab15ed47b597f32)
+  已推送到 `main`；`v1.1.0` 标签（annotated）指向该提交。
+- [UniversalParser v1.1.0 Release](https://github.com/capacitor1/UniversalParser/releases/tag/v1.1.0)
+  已正式发布（非 draft、非 prerelease），并确认为 latest。
+- 两个附件重新下载后核对，大小与 SHA-256 均与本地 `dist/` 一致：
+  - `UniversalParser_1.1.0.exe`：1,609,375 bytes，
+    SHA-256 `FC01905D1245A0731D3D8FB1CCFAAB5A4855F5692AB71BC6121D170AC9B5E77F`。
+  - `universalparser.limits.example.json`：87 bytes，
+    SHA-256 `4AFC50ED862B83F07EE387F249BBC00078984B246C597221A2D464FD8FAD8D61`。
+- EXE 启动验证通过：进程存活、主窗口标题为 `Universal Parser`、文件版本 `1.1.0.0`；未截图。
+- 发布说明包含各格式范围、读取上限变更、验证结果与两个附件的校验值。

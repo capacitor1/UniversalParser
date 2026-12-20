@@ -6,8 +6,8 @@
 
 ## 1. 当前阶段
 
-**v1.1.0 已在本地完成（Phase 8 + issue#1 维护 + `caBX`/Note 清理 + MP3 + CRI USM + GGUF + PE/COFF）。** Phase 0–7 已完成，
-`dist/` 中保留 v1.1.0 发布物；v1.1.0 只在本地构建与验证，未提交、未发布 GitHub。
+**v1.1.0 已发布（Phase 8 + issue#1 维护 + `caBX`/Note 清理 + MP3 + CRI USM + GGUF + PE/COFF）。** Phase 0–7 已完成，
+`dist/` 中保留 v1.1.0 发布物；源码提交 `aaa84e9` 与 `v1.1.0` 标签已推送，GitHub Release 已发布。
 需要 .NET 10 Desktop Runtime（framework-dependent 单文件）。
 
 当前允许：
