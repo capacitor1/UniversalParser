@@ -1,6 +1,6 @@
 # 01 — 剩余限制与已接受风险
 
-> 适用于 v1.1.0。Phase 6/7 的逐项关闭记录已归档到
+> 适用于 v1.2.0。Phase 6/7 的逐项关闭记录已归档到
 > `archive/01-issue-closeout-2026-11-17.md`；完整决策见 `02`。
 
 ---
@@ -53,6 +53,8 @@
 | GGUF | 张量权重不解码；不解析 chat_template 的 Jinja 语义；不校验 tensor offset 对齐与重叠 |
 | PE | 节内容（`.text`/`.data` 等）不解码、不反汇编；导入/导出函数名不展开；`.rsrc` 只给资源目录与数据条目，资源内容不解析；CLI 元数据表不展开；不做套壳/熵/可疑度判断；不对 `VirtualSize` 与 `SizeOfRawData` 做跨字段告警；不扫描文件内部寻找嵌入物 |
 | PE（NE/LE） | 只有 `MZ` 而无 `PE\0\0` 时只解析 DOS 头，NE/LE/LX 结构整体 `Unparsed`，仅标题标出签名类型 |
+| CLIP | `CSFCHUNK` 容器与顶层 chunk 链只读；瓦片像素不解压（不 inflate zlib）、矢量/文本/3D/时间轴对象体不解析；内嵌 SQLite 只读页 B-tree，不写回、不拼接溢出页、不校验 `integrity_check`；`BlockStatus`/`BlockCheckSum` 只给数组摘要；样本仅 3 个，未知 chunk tag 与未知列保持 `Unparsed` |
+| HTML/XML/SVG | 标签即块，正文/属性写入字段；不做实体展开、CSS/JS 解析、DOM 规范化（不补 `<tbody>`、不重排错位标签）、编码探测；base64 正文只给长度 |
 | 内嵌 | MakerNote / APIC 图像 / 缩略图只标注类型与长度；多段 ICC 不拼接；JUMBF 不做 C2PA 签名/哈希校验 |
 | Note | 上表“不解码”的已知内容不写 Note，只给派生长度（D-045） |
 
@@ -85,7 +87,7 @@
 ## 6. 发布验证
 
 - [x] `dotnet build`：0 warning / 0 error
-- [x] `dotnet test`：219 passed
+- [x] `dotnet test`：262 passed
 - [x] `dotnet format --verify-no-changes`
 - [x] 单文件 framework-dependent 发布到 `dist/`，启动验证通过
 - [x] 支持矩阵与 `05-implementation-history.md` 一致

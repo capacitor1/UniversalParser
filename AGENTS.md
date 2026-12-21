@@ -6,8 +6,8 @@
 
 ## 1. 当前阶段
 
-**v1.1.0 已发布（Phase 8 + issue#1 维护 + `caBX`/Note 清理 + MP3 + CRI USM + GGUF + PE/COFF）。** Phase 0–7 已完成，
-`dist/` 中保留 v1.1.0 发布物；源码提交 `aaa84e9` 与 `v1.1.0` 标签已推送，GitHub Release 已发布。
+**v1.2.0 已完成（本地）：CLIP STUDIO PAINT 解析（D-051）。v1.1.0 已发布（Phase 8 + issue#1 维护 + `caBX`/Note 清理 + MP3 + CRI USM + GGUF + PE/COFF）。** Phase 0–7 已完成，
+`dist/` 中保留 v1.1.0 发布物（已发布）与 v1.2.0 构建（未提交、未发布）。
 需要 .NET 10 Desktop Runtime（framework-dependent 单文件）。
 
 当前允许：
@@ -125,7 +125,7 @@
 当前保留：source/range/reader、node/field/diagnostic、engine/registry/session、树校验、
 导出/limits，以及 PSD/PSB、Ogg、FLAC、Blender、Protobuf、NBT 与 PNG CRC 回归。
 
-- 当前 `dotnet test`：**219 passed**。
+- 当前 `dotnet test`：**262 passed**。
 - 不恢复旧的按格式解析测试或 GUI 测试；需要时针对当前代码重写。
 - 新测试必须覆盖真实行为，不能为通过而放宽断言。
 - 框架层改动至少运行 `dotnet build` 与 `dotnet test`；GUI/大文件行为用人工验证补充。
@@ -167,7 +167,7 @@ dotnet publish src/UniversalParser.App/UniversalParser.App.csproj `
   -p:PublishSingleFile=true `
   -p:DebugType=None -p:DebugSymbols=false -o dist
 Remove-Item dist/*.xml -Force
-Rename-Item dist/UniversalParser.exe UniversalParser_1.1.0.exe
+Rename-Item dist/UniversalParser.exe UniversalParser_1.2.0.exe
 Copy-Item universalparser.limits.example.json dist/
 ```
 

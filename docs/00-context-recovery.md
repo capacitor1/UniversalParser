@@ -1,6 +1,6 @@
 # 00 — 上下文恢复摘要
 
-> 上下文丢失后先读这一页。最后更新：2026-12-20（v1.1.0）。
+> 上下文丢失后先读这一页；适用版本 2026-12-21（v1.2.0）。
 
 ---
 
@@ -55,21 +55,21 @@ FLAC  Blender .blend (uncompressed)  Protocol Buffers  Minecraft NBT (uncompress
 
 ---
 
-## 4. 当前状态（v1.1.0）
+## 4. 当前状态（v1.2.0）
 
 - Phase 0–8 完成；2026-11-19 发布 v1.0.1；2026-12-21 完成 v1.1.0（PNG `caBX`/JUMBF 解析 +
   已知内容 Note 清理，D-044/D-045；MP3 D-046；CRI USM D-047；取消格式内软上限 D-048；
-  GGUF D-049；PE/COFF D-050）。
-- 发布物：`dist/UniversalParser_1.1.0.exe`（win-x64，单文件，framework-dependent）+
+  GGUF D-049；PE/COFF D-050）。2026-12-21 v1.2.0 新增 CLIP（D-051），仅本地构建。
+- 发布物：`dist/UniversalParser_1.1.0.exe`（已发布）与 `dist/UniversalParser_1.2.0.exe`（仅本地，win-x64，单文件，framework-dependent）+
   `universalparser.limits.example.json`（无注释示例）。需要安装 .NET 10 Desktop Runtime (x64)。
-  启动验证通过；发布记录见 `archive/release-1.1.0.md`。
+  启动验证通过；发布记录见 `archive/release-1.1.0.md` 与 `archive/release-1.2.0.md`。
 - v1.0.1 源码提交 `cce6ec8` 与标签 `v1.0.1` 已推送；
   [GitHub Release](https://github.com/capacitor1/UniversalParser/releases/tag/v1.0.1)
   附件与本地 `dist/` 哈希一致；[Issue #1](https://github.com/capacitor1/UniversalParser/issues/1) 已按确认范围关闭。
 - v1.1.0 源码提交 `aaa84e9` 与标签 `v1.1.0` 已推送；
   [GitHub Release](https://github.com/capacitor1/UniversalParser/releases/tag/v1.1.0) 已发布并确认为 latest，
   两个附件大小与 SHA-256 均与本机 `dist/` 一致。
-- `dotnet build` 0 warning / 0 error（`AnalysisLevel=latest-all`）；`dotnet test` **219 passed**；
+- `dotnet build` 0 warning / 0 error（`AnalysisLevel=latest-all`）；`dotnet test` **262 passed**；
   `dotnet format --verify-no-changes` 通过。
 - 测试只用内存构造样本；`fixtures/` 只放临时真实样本，验证后删除。
 - 格式状态：除 PSD/PSB 为**不稳定**外，其余格式均为稳定原始解析。
@@ -114,6 +114,8 @@ Phase 8    文档收尾、归档与 v1.0.0 发布（已完成；旧代码不在�
 v1.1.0     PNG caBX（D-044）、已知内容不写“未解码”Note（D-045）、MP3（D-046）、
            CRI USM（D-047）、取消格式内私有软上限（D-048）、GGUF（D-049）、
            PE/COFF（EXE/DLL，D-050）
+v1.2.0     CLIP STUDIO PAINT（.clip）容器 + 内嵌 SQLite（D-051）
+           HTML/XML/SVG 标记解析（D-053）
 ```
 
 后续工作必须有明确任务；不因“版本发布”自动解禁 `01` 中的暂缓项。
@@ -129,4 +131,5 @@ v1.1.0     PNG caBX（D-044）、已知内容不写“未解码”Note（D-045�
 | 2026-11-19 | v1.0.1 本地发布：`dist/UniversalParser_1.0.1.exe` + limits 示例；未做 git 提交 |
 | 2026-11-19 | 手动审查后推送 `cce6ec8` 与 `v1.0.1`；GitHub Release 两个附件校验通过；Issue #1 正文保留、评论记录处理范围并关闭；EXE 无截图启动验证通过 |
 | 2026-12-20 | v1.1.0：PNG `caBX` 解析为 JUMBF box 树 + CBOR 摘要（D-044）；移除已知内容的“未解码”Note，统一用派生长度条目表达（D-045）；新增 MP3 原始解析（ID3v2 + 逐帧头链 + ID3v1/APEv2 + Xing/Info/VBRI，D-046）；新增 CRI USM（Sofdec2）解析与 @UTF 表读取（D-047）；移除格式内私有软上限（D-048）；新增 GGUF 解析（D-049）；MaxDataLines 默认提升至 100,000 |
-| 2026-12-21 | v1.1.0 定版：新增 PE/COFF（EXE/DLL）纯格式解析（D-050）——DOS 头/COFF/可选头/数据目录/节表/各节原始字节/`<overlay>`，`.rsrc` 独立容器显示资源目录，仅有 `MZ` 时只解析 DOS 头；7,280 个系统 PE 样本树校验零错误；219 passed；产物 1,609,375 bytes，SHA-256 `FC01905D…C9B5E77F` || 2026-12-21 | v1.1.0 增量：新增 PE/COFF（EXE/DLL）纯格式解析（D-050）——DOS 头/COFF/可选头/数据目录/节表/各节原始字节/`<overlay>`，`.rsrc` 独立容器显示资源目录，仅有 `MZ` 时只解析 DOS 头；节内容不解码、不反汇编、不展开导入导出、不解析资源内容；219 passed |
+| 2026-12-21 | v1.1.0 定版：新增 PE/COFF（EXE/DLL）纯格式解析（D-050）——DOS 头/COFF/可选头/数据目录/节表/各节原始字节/`<overlay>`，`.rsrc` 独立容器显示资源目录，仅有 `MZ` 时只解析 DOS 头；7,280 个系统 PE 样本树校验零错误；219 passed；产物 1,609,375 bytes，SHA-256 `FC01905D…C9B5E77F` |
+| 2026-12-21 | v1.2.0：新增 CLIP STUDIO PAINT（`.clip`）解析（D-051）与 HTML / XML / SVG 标记解析（D-053）——`CSFCHUNK` 容器、块容器瓦片结构、内嵌 SQLite 只读读取；标签即块、嵌套跟随标签、HTML void 与可省略结束标签、注释与 CDATA 独立节点、base64 只给长度。关闭主窗口直接终止进程（D-052）。8 个真实样本（最大 362 MB）树校验零错误；262 passed；仅本地构建 |

@@ -23,9 +23,11 @@
 | 发布收尾 | 2026-11-19 | 手动审查通过后推送 `cce6ec8` 与 `v1.0.1`，发布 GitHub Release 两个附件；校验哈希与启动，保留 Issue #1 正文并补充关闭评论 |
 | v1.1.0 | 2026-12-20 | PNG `caBX`：JUMBF box 树 + `jumd` 描述字段 + CBOR 摘要（D-044）；移除已知内容的“未解码”Note，统一用 `<PayloadLength>`/`<UnparsedLength>` 条目（D-045）；MP3：ID3v2 + 逐帧头链 + ID3v1/APEv2 + Xing/Info/VBRI（D-046）；CRI USM：CRID + `@SFV`/`@SFA`/`@ALP`/`@SBT` 与 `@UTF` 表（D-047）；取消格式内私有软上限，`MaxDataLines` 默认 100,000（D-048）；GGUF：Header/metadata/tensor info/TensorData（D-049）；PE/COFF：头链 + 数据目录 + 节表 + 各节原始字节 + `<overlay>`、`.rsrc` 资源目录（D-050） |
 | 发布 | 2026-12-21 | v1.1.0 正式发布：源码提交 `aaa84e9` 与 `v1.1.0` 标签已推送；GitHub Release 两个附件核对一致 |
+| v1.2.0 | 2026-12-21 | 新增 CLIP STUDIO PAINT（.clip）：`CSFCHUNK` 容器、块容器瓦片结构、内嵌 SQLite 只读读取（D-051）；关闭主窗口直接以退出码 0 终止进程（D-052）；仅本地构建 |
+| v1.2.0 | 2026-12-21 | 新增 HTML / XML / SVG 标记解析（D-053）：标签即块、嵌套跟随标签、HTML 容错规则、注释与 CDATA 独立节点 |
 
 Phase 6 起测试范围收缩为框架底层与部分格式回归；不再保留旧格式/GUI 测试。
-当前 `dotnet test` 为 **219 passed**。
+当前 `dotnet test` 为 **262 passed**。
 
 ---
 
@@ -52,6 +54,8 @@ Phase 6 起测试范围收缩为框架底层与部分格式回归；不再保留
 | CRI USM | `usm` | `CRI USM (Sofdec2)` | `CridHeader`/`VideoChunk`/`AudioChunk`/`CriTable` | chunk 0x18 字节头、`@UTF` 表（schema/rows/strings/data）、VIDEO_HDRINFO/AUDIO_HDRINFO/VIDEO_SEEKINFO；基本流不解码 |
 | GGUF | `gguf` | `GGUF (GGML Universal File)` | `Header`/`Metadata`/`TensorInfo`/`TensorData` | header、12 种 metadata 值类型（含嵌套数组）、tensor info、对齐后数据区；权重不解码 |
 | PE/COFF | `pe` | `Portable Executable (PE)` | `DosHeader`/`CoffHeader`/`OptionalHeader`/`SectionHeader`/节名 | DOS 头 → PE 签名 → COFF/可选头 → 数据目录 → 节表 → 各节原始字节 → `<overlay>`；`.rsrc` 为独立容器显示资源目录；仅有 `MZ` 时只解析 DOS 头 |
+| CLIP | `clip` | `CLIP STUDIO PAINT (CLIP)` | `FileHeader`/`HeaderChunk`/`BlockData`/`SqliteChunk`/`FooterChunk` | `CSFCHUNK` 容器 + 块容器 + 内嵌 SQLite；瓦片/矢量/3D 不解码；探测优先级 168 |
+| HTML/XML/SVG | `markup` | `Markup (HTML / XML / SVG)` | 标签名 | 标签即块；HTML void/省略结束标签/raw text；XML 严格配对；正文与注释写入字段；探测优先级 140 |
 | Raw | `raw` | `Raw Data` | — | 未知文件整块 `Raw` |
 
 内嵌解析器：

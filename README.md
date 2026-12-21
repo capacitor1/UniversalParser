@@ -2,8 +2,8 @@
 
 [![.NET](https://img.shields.io/badge/.NET-10-512BD4)](https://dotnet.microsoft.com/)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64-0078D6)](#系统要求)
-[![Version](https://img.shields.io/badge/version-1.1.0-success)](#版本)
-[![Tests](https://img.shields.io/badge/tests-219%20passed-brightgreen)](#构建与测试)
+[![Version](https://img.shields.io/badge/version-1.2.0-success)](#版本)
+[![Tests](https://img.shields.io/badge/tests-262%20passed-brightgreen)](#构建与测试)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 只读的二进制结构解析工作台：把容器/分块型文件切成结构树，展示字段、Hex 与解析报告。
@@ -59,6 +59,8 @@ tree, inspect fields and hex, and export a diagnostic report.*
 | 三维/资源 | FBX、Blender（无压缩） |
 | 序列化 | Protocol Buffers、Minecraft NBT（无压缩） |
 | 可执行映像 | PE/COFF（EXE / DLL）、`.rsrc` 资源目录 |
+| 绘画工程 | CLIP STUDIO PAINT（`.clip`）、内嵌 SQLite 摘要 |
+| 标记文本 | HTML / XML / SVG（标签即块，嵌套跟随标签） |
 | 模型权重 | GGUF（GGML Universal File） |
 | 其他 | Raw（无结构回退） |
 | 内嵌元数据 | EXIF、ID3v2、ICC、8BIM、JUMBF / C2PA（PNG `caBX`） |
@@ -78,11 +80,11 @@ tree, inspect fields and hex, and export a diagnostic report.*
 1. 从 [Releases](../../releases) 下载两个附件，放在同一目录：
 
    ```text
-   UniversalParser_1.1.0.exe                 Windows x64，单文件，framework-dependent
+   UniversalParser_1.2.0.exe                 Windows x64，单文件，framework-dependent
    universalparser.limits.example.json       可选限制配置示例
    ```
 
-2. 双击 `UniversalParser_1.1.0.exe` 启动。
+2. 双击 `UniversalParser_1.2.0.exe` 启动。
 3. 打开文件后，在左侧结构树中选择节点，右侧查看字段与 Hex。
 
 ## 配置
@@ -114,7 +116,7 @@ dotnet format UniversalParser.sln --verify-no-changes
 ```
 
 当前状态：`dotnet build` 0 warning / 0 error（含 `AnalysisLevel=latest-all`），
-`dotnet test` **219 passed**。
+`dotnet test` **262 passed**。
 
 发布：
 
@@ -195,6 +197,7 @@ fixtures/                    临时真实样本（验证后删除，自动化测
 | 1.0.0 | 2026-11-18 | Phase 8 收尾；文档压缩/归档；单文件 framework-dependent 发布到 `dist/` |
 | 1.0.1 | 2026-11-19 | issue#1 代码质量维护：文本规则统一、共享工具、`FrozenDictionary`、Protobuf 预览；[GitHub Release](https://github.com/capacitor1/UniversalParser/releases/tag/v1.0.1) 已发布 |
 | 1.1.0 | 2026-12-21 | PNG `caBX` C2PA/JUMBF 解析（box 树 + CBOR 摘要）；新增 MP3、CRI USM（Sofdec2）、GGUF 与 PE/COFF（EXE/DLL）原始解析；移除“数据未解码”类 Note，改为统一的 `<UnparsedLength>` / `<PayloadLength>` 说明；[GitHub Release](https://github.com/capacitor1/UniversalParser/releases/tag/v1.1.0) 已发布 |
+| 1.2.0 | 2026-12-21 | 新增 CLIP STUDIO PAINT（`.clip`）与 HTML / XML / SVG 标记解析；关闭主窗口直接终止进程 |
 
 ## 许可证
 

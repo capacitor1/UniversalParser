@@ -1,6 +1,6 @@
 # 07 — 质量检查与发布清单
 
-> 适用于 v1.1.0。剩余限制见 `01-open-issues.md`；格式细节见 `08-format-notes.md`。
+> 适用于 v1.2.0。剩余限制见 `01-open-issues.md`，格式细节见 `08-format-notes.md`。
 
 ---
 
@@ -76,6 +76,8 @@
 | USM | 稳定 | CRID + 流块序列；@UTF 表；基本流不解码 |
 | GGUF | 稳定 | Header + metadata + tensor info + TensorData；权重不解码 |
 | PE | 稳定 | 头链 + 节表 + 各节原始字节 + overlay；`.rsrc` 目录树；节内容不解码；仅 `MZ` 时只解析 DOS 头 |
+| CLIP | 稳定（3 样本） | `CSFCHUNK` + 块容器 + 内嵌 SQLite；瓦片/矢量/3D 不解码 |
+| HTML/XML/SVG | 稳定（5 样本） | 标签即块；HTML void/省略结束标签；XML 严格配对；正文与注释写入字段 |
 
 ## 5. 性能与安全
 
@@ -92,7 +94,7 @@
 ## 6. 发布
 
 - [x] `dotnet build UniversalParser.sln`：0 warning / 0 error
-- [x] `dotnet test UniversalParser.sln`：219 passed
+- [x] `dotnet test UniversalParser.sln`：262 passed
 - [x] `AnalysisLevel=latest-all` 下 0 warning；仅对契约/框架所有权的规则做有理由抑制
 - [x] App 启用 `RollForward=LatestMajor`
 - [x] `dotnet format --verify-no-changes`
@@ -107,6 +109,7 @@
 - [x] 源码与 `v1.0.1` 标签已推送；Issue #1 正文保留、处理范围以评论记录，状态为 `closed/completed`
 - [x] v1.1.0 本地构建/测试/格式验证；源码与 `v1.1.0` 标签已推送
 - [x] `v1.1.0` GitHub Release 已发布，附件重新下载核对，大小与 SHA-256 与本机 `dist/` 一致
+- [ ] v1.2.0 本地构建/测试/格式验证；未提交、未发布 GitHub
 
 发布命令：
 

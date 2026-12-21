@@ -100,7 +100,16 @@ internal sealed partial class MainForm : Form
         _session = null;
         _loadingOverlay.Hide();
         _loadingOverlay.SetCancelHandler(null);
+
         base.OnFormClosing(e);
+        if (e.Cancel || e.CloseReason == CloseReason.None)
+        {
+            return;
+        }
+
+        // A TreeView with a huge node count disposes one node at a time while still on screen, which is
+        // what the OS reports as "not responding". Exit now: code 0, nothing is persisted on close.
+        Environment.Exit(0);
     }
 
     private void Menu_Open_Click(object? sender, EventArgs e) => ShowOpenDialog();

@@ -11,7 +11,7 @@ UniversalParser.Core/
   Binary/     只读随机访问源、缓冲、端序读取
   Model/      Range、Node、Result、Field、Diagnostic、Limits
   Parsing/    Parser 契约、Context、Registry、Session、Progress
-  Formats/    IsoBmff Pe Riff Ebml Flv Asf Fbx Png Jpeg Midi Psd Ogg Flac Mp3 Cri Gguf Blend Protobuf Nbt Raw Embedded
+  Formats/    IsoBmff Pe Clip Markup Riff Ebml Flv Asf Fbx Png Jpeg Midi Psd Ogg Flac Mp3 Cri Gguf Blend Protobuf Nbt Raw Embedded
   Export/     Forensic report writer
   Statistics/ 不依赖 WinForms 的统计快照
   Validation/ 树不变量校验
@@ -137,10 +137,12 @@ UniversalParser.Tests/   Core 与格式回归测试
 
 ## 4. 注册与探测
 
-注册表是显式列表：`IsoBmff`、`Pe`、`Jpeg`、`Ogg`、`Blend`、`Png`、`Flac`、`Psd`、`Midi`、`Mp3`、`CriUsm`、`Gguf`、`Fbx`、`Asf`、`Flv`、`Ebml`、`Riff`、`Nbt`、`Protobuf`、`Raw`（兜底，必须唯一）。
+注册表是显式列表：`IsoBmff`、`Pe`、`Clip`、`Markup`、`Jpeg`、`Ogg`、`Blend`、`Png`、`Flac`、`Psd`、`Midi`、`Mp3`、`CriUsm`、`Gguf`、`Fbx`、`Asf`、`Flv`、`Ebml`、`Riff`、`Nbt`、`Protobuf`、`Raw`（兜底，必须唯一）。
 
 - 强匹配优先；同优先级按注册顺序；`Raw` 永远最后。
 - `PE` 用 172：`MZ` 加 `e_lfanew` 指向的 `PE\0\0` 是纯 magic 判定，高于一切按结构启发式探测的格式。
+- `CLIP` 用 168：`CSFCHUNK` 是 8 字节私有签名，紧跟 `CHNKHead` 才算强匹配。
+- `Markup` 用 140：文本格式不得压过任何二进制签名；方言由扩展名与首个标签判定。
 - 探测只读有限 header，不构建树；失败不抛异常。
 - 无 magic 的 Protobuf/NBT 使用低优先级（90/95）与结构证据；已有 magic 格式优先。
 - 探测结果写入报告，便于分析误判。
@@ -314,3 +316,4 @@ Export → Core
 - 任意大文件路径不使用 int 截断。
 - GUI 关闭后无残留 source/result。
 - 导出可流式、可取消、可分析。
+- 关闭主窗口不做控件逐节点销毁：取消任务、释放 session 后以退出码 0 终止进程（D-052）。

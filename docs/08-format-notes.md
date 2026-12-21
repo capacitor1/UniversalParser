@@ -829,7 +829,132 @@ section 顺序 schema → rows → strings → data。
 
 ---
 
-## 21. RawData
+## 21. CLIP STUDIO PAINT（.clip）
+
+**规范**：CELSYS 未公开格式。以下结构来自独立读取器的公开研究与真实文件实测（3 个样本，
+151–176 MB）。
+
+**命名**：parser `clip`，根 `CLIP STUDIO PAINT (CLIP)`；节点 `FileHeader`、`HeaderChunk`、
+`BlockData`、`SqliteChunk`、`FooterChunk`、`Tile[n]`、`BlockStatus`、`BlockCheckSum`。
+
+**结构**（所有整数为 BE 无符号，除注明）：
+
+```text
+0x00 "CSFCHUNK"       8 字节签名
+0x08 FileSize         u64，等于实际文件长度
+0x10 FirstChunkOffset u64，实测固定 24
+0x18 chunk[]          每个 chunk = 8 字节 ASCII tag + u64 body 长度 + body
+     CHNKHead         body 40 字节：u64 256 / u64 SQLi 绝对偏移 / u64 标识长度(16) / 16 字节标识
+     CHNKExta         body：u64 标识长度(40) + "extrnlid"+32 hex + u64 载荷长度 + 载荷
+     CHNKSQLi         body：完整 SQLite 3 数据库镜像
+     CHNKFoot         body 长度 0
+```
+
+下一个 chunk 位置恒为 `当前位置 + 16 + body 长度`，样本中无对齐填充。
+
+**块容器**（`CHNKExta` 载荷的一种）：
+
+```text
+BlockDataBeginChunk   4 字节总长度（含自身）、4 字节字符数(19)、38 字节 UTF-16BE 标签、
+                      4 字节块序号、12 字节瓦片属性、4 字节有无数据、
+                      [4 字节外长、4 字节内长（唯一 LE 字段）、zlib 数据]
+BlockDataEndChunk     4 字节字符数(17)、34 字节 UTF-16BE 标签
+BlockStatus           标签 + 12 / 元素数 / 元素宽度 / 元素数组（32 位 BE）
+BlockCheckSum         同上；元素是 `内长前缀 + zlib 字节` 的 Adler-32
+```
+
+瓦片属性 12 字节解读为 `u16 通道数 / u16 保留 / u32 宽 / u32 高`，实测固定
+`5 或 1 或 2 通道、256x256`。zlib 数据流从不展开；`<UncompressedLength>` 是
+`通道数 × 宽 × 高` 的算术结果，不是解码产物。
+
+**载荷分类**（只看前缀，不扫描内部）：
+
+| 前缀 | 含义 |
+|---|---|
+| `BlockDataBeginChunk` 标签 | 块容器 |
+| LE u32 == 载荷长度−4 且后接 `78` zlib 头 | `TrackActionMixer`/`TrackActionMixer2` 的压缩块 |
+| BE u32 == 载荷长度−4 且后接 `78` zlib 头 | `TimeLapseBlob.BlobData` 的压缩块 |
+| `RIFF` | WAVE 音频 |
+| `ID3` / `FF Ex` | MP3 帧 |
+| `CLIP_STUDIO_3D_DATA2`（偏移 4） | 3D 场景 |
+
+**内嵌 SQLite**：`CHNKSQLi` 载荷可直接另存为 `.sqlite3`。解析器直接读页 B-tree
+（页大小 512–65536，`SQLite format 3\0` 头），不复制、不写回：
+
+- 只走 table b-tree 的 leaf 页（0x0D）与 interior 页（0x02/0x05），索引叶（0x0A）跳过；
+- 记录按 serial type 解码 1/2/3/4/6/8 字节整数、8 字节浮点、UTF-8/UTF-16 文本与 blob；
+- 溢出页不拼接：本地前缀照常显示，并标记该行溢出（真实样本无溢出记录）；
+- 表列名从 `CREATE TABLE` 文本解析，按列名取值，不依赖列位置——样本中 `Canvas` 有 36/46/66
+  列、`Layer` 有 66/68/87 列、`Project` 有 40/44/67 列，且顺序会变。
+
+**已知坑**：`CHNKHead` 记录的 SQLi 偏移必须是真实 chunk 起点，偏移不符只报诊断、不改变解析；
+`BlockStatus`/`BlockCheckSum` 的数组长度是块数，值在整个容器内统一，因此只给 `<Summary>` 与
+去重值；`BlockDataBeginChunk` 是唯一带总长度的标签，其余标签只有字符数；外长与内长是连续两个
+u32，内长为小端，必须按 `buffer[4..]` 取。
+
+**限制**：不展开瓦片像素（不 inflate）、不解析矢量/文本/3D/时间轴对象体、不解释
+`ParamScheme`/`ElemScheme` 语义、不校验 Adler-32、不验证 SQLite `integrity_check`、不写回。
+其他 CSP 版本的新 chunk tag 与新列保持 `Unparsed`（D-051）。
+
+---
+
+## 22. HTML / XML / SVG
+
+**规范**：HTML Living Standard（void 元素、可省略结束标签、raw text 元素）；XML 1.0；SVG 2。
+三者共用一套扫描器，方言只影响容错规则。
+
+**命名**：parser `markup`，显示名 `Markup`，根 `document`；节点名就是标签名（`a`、`h1`、`div`、`z:template`），
+其他样式与内容写进节点字段，因此自定义元素与命名空间前缀无需登记。
+
+**结构**：每个标签是一块，嵌套跟随标签结构。容器节点范围内，子元素之间的空隙（start tag、
+正文、结束标签）由 `<text>` 合成节点显式覆盖，不留空洞；元素后的对齐空白并入元素本身。
+
+**字段**：`name`、每个属性一项（原样保留引号与否）、`<AttributeCount>`、`<ContentLength>`；
+叶子元素另有 `<TextLength>` 与 `content`，两者都只覆盖 start tag 与结束标签之间的正文——
+元素范围会延伸到结束标签和并入的尾部空白，正文长度不按节点范围推算。
+注释/CDATA 节点有 `comment`/`cdata` 与 `<TextLength>`，节点标题固定为 `Comment`/`CDATA`。
+所有文本字段的换行都转义为 `\r`/`\n`，一个值不会跨显示行。文件开头的 BOM 不算内容，扫描从其后开始。
+
+**方言**
+
+| 来源 | 判定 |
+|---|---|
+| 扩展名 `.html`/`.htm`/`.xhtml` | HTML |
+| 扩展名 `.svg` | SVG |
+| 扩展名 `.xml`/`.xsd`/`.xsl`/`.xslt`/`.plist`/`.rss` | XML |
+| 首个标签 `<!doctype`/`<html`/`<head`/`<body` | HTML |
+| 首个标签 `<svg` / `<?xml` | SVG / XML |
+| 其他开标签 | XML |
+
+**编码**：先看 BOM（UTF-8/UTF-16LE/BE），再看声明——XML 用 `<?xml ... encoding="..."?>`，
+HTML 用 `<meta charset>` 或 `<meta http-equiv="Content-Type" content="...charset=...">`。
+都没有时按规范回退 UTF-8。声明的编码无法识别时同样回退 UTF-8。`legacy` 代码页通过
+`CodePagesEncodingProvider` 解析，因此 `gbk`/`big5`/`shift_jis`/`euc-jp` 都可读。
+根节点的 `<Encoding>` 显示实际使用的编码与判定来源；字节序列对该编码非法时整段显示 hex 并报
+`INVALID_ENCODING`。
+**容错**（全部只报诊断并继续）
+
+- 结束标签缺失：`TRUNCATED_CHILD` warning，元素结束于遇到的下一个同级标签或文件末尾。
+- 未加引号的属性值：接受，按原样显示。
+- 引号缺失：`INVALID_ENCODING` warning，读到文件末尾为止。
+- 游离结束标签：`SCHEMA_MISMATCH` note，并入当前节点。
+- 正文夹杂二进制：字节照常作为正文，不中断扫描。
+
+**HTML 专属规则**：void 元素（`br`/`img`/`meta`/`link`/`hr`/`input` 等）不进入栈；`script`/
+`style`/`textarea`/`title` 内容按原文吞到自身结束标签，其中的 `<` 不当作标签；`p`/`li`/`td`/
+`tr`/`option` 等在规则允许时可省略结束标签。XML 与 SVG 不使用这些规则。
+
+**性能**：1 MiB 滑动窗口顺序扫描，只记录偏移与名称，不缓存正文。362 MB XML 约 1.6 秒、
+10 万节点、深度 14；497k 节点的 OpenTK XML 约 2.9 秒。构建节点与范围传播都是迭代实现，
+数千层嵌套不会耗尽调用栈。
+
+**限制**：不做实体展开、CSS/JS 解析、DOM 规范化（不补 `<tbody>`、不改写错位标签）、
+不做编码探测（按 UTF-8 严格解码，失败回退 Windows-1252）。base64 正文与超长属性值只按
+`ParseLimits` 显示前缀（D-053）。
+
+---
+
+## 23. RawData
 
 - 无规范；未知格式/损坏文件兜底，不抛异常。
 - 根节点下单个 `Data` 节点，覆盖整个文件；仍遵守惰性读取，不整块进内存。
@@ -837,7 +962,7 @@ section 顺序 schema → rows → strings → data。
 
 ---
 
-## 22. 内嵌 ID3 / EXIF / ICC
+## 24. 内嵌 ID3 / EXIF / ICC
 
 不是顶层探测目标，由容器在对应位置调用。
 
@@ -866,7 +991,7 @@ ui08/dtim/meas/view/chrm` 解析为字段；LUT 类只解析通道数、矩阵�
 
 ---
 
-## 23. 格式状态
+## 25. 格式状态
 
 | 格式 | 状态 | 备注 |
 |---|---|---|
@@ -890,4 +1015,6 @@ ui08/dtim/meas/view/chrm` 解析为字段；LUT 类只解析通道数、矩阵�
 | USM | 稳定 | CRID + @SFV/@SFA/@ALP/@SBT；@UTF 表；基本流不解码；不实现解密 |
 | GGUF | 稳定 | Header + metadata + tensor info + 对齐后的 TensorData；权重不解码 |
 | PE | 稳定 | 头链 + 节表 + 每节原始字节 + overlay；`.rsrc` 目录树；节内容不解码；仅 `MZ` 时只解析 DOS 头 |
+| CLIP | 稳定（3 样本） | `CSFCHUNK` 容器 + 块容器 + 内嵌 SQLite；瓦片/矢量/3D 不解码 |
+| HTML/XML/SVG | 稳定（5 样本） | 标签即块；嵌套跟随标签；HTML void/省略结束标签；正文与注释写入字段 |
 | ID3/EXIF/ICC | 稳定 | 内嵌解析器，不做顶层探测 |
