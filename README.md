@@ -197,7 +197,7 @@ fixtures/                    临时真实样本（验证后删除，自动化测
 | 1.0.0 | 2026-11-18 | Phase 8 收尾；文档压缩/归档；单文件 framework-dependent 发布到 `dist/` |
 | 1.0.1 | 2026-11-19 | issue#1 代码质量维护：文本规则统一、共享工具、`FrozenDictionary`、Protobuf 预览；[GitHub Release](https://github.com/capacitor1/UniversalParser/releases/tag/v1.0.1) 已发布 |
 | 1.1.0 | 2026-12-21 | PNG `caBX` C2PA/JUMBF 解析（box 树 + CBOR 摘要）；新增 MP3、CRI USM（Sofdec2）、GGUF 与 PE/COFF（EXE/DLL）原始解析；移除“数据未解码”类 Note，改为统一的 `<UnparsedLength>` / `<PayloadLength>` 说明；[GitHub Release](https://github.com/capacitor1/UniversalParser/releases/tag/v1.1.0) 已发布 |
-| 1.2.0 | 2026-12-21 | 新增 CLIP STUDIO PAINT（`.clip`）与 HTML / XML / SVG 标记解析；关闭主窗口直接终止进程 |
+| 1.2.0 | 2026-12-21 | 新增 CLIP STUDIO PAINT（`.clip`）与 HTML / XML / SVG 标记解析；关闭主窗口直接终止进程；[GitHub Release](https://github.com/capacitor1/UniversalParser/releases/tag/v1.2.0) 已发布 |
 
 ## 许可证
 

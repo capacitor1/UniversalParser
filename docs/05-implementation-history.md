@@ -23,8 +23,9 @@
 | 发布收尾 | 2026-11-19 | 手动审查通过后推送 `cce6ec8` 与 `v1.0.1`，发布 GitHub Release 两个附件；校验哈希与启动，保留 Issue #1 正文并补充关闭评论 |
 | v1.1.0 | 2026-12-20 | PNG `caBX`：JUMBF box 树 + `jumd` 描述字段 + CBOR 摘要（D-044）；移除已知内容的“未解码”Note，统一用 `<PayloadLength>`/`<UnparsedLength>` 条目（D-045）；MP3：ID3v2 + 逐帧头链 + ID3v1/APEv2 + Xing/Info/VBRI（D-046）；CRI USM：CRID + `@SFV`/`@SFA`/`@ALP`/`@SBT` 与 `@UTF` 表（D-047）；取消格式内私有软上限，`MaxDataLines` 默认 100,000（D-048）；GGUF：Header/metadata/tensor info/TensorData（D-049）；PE/COFF：头链 + 数据目录 + 节表 + 各节原始字节 + `<overlay>`、`.rsrc` 资源目录（D-050） |
 | 发布 | 2026-12-21 | v1.1.0 正式发布：源码提交 `aaa84e9` 与 `v1.1.0` 标签已推送；GitHub Release 两个附件核对一致 |
-| v1.2.0 | 2026-12-21 | 新增 CLIP STUDIO PAINT（.clip）：`CSFCHUNK` 容器、块容器瓦片结构、内嵌 SQLite 只读读取（D-051）；关闭主窗口直接以退出码 0 终止进程（D-052）；仅本地构建 |
+| v1.2.0 | 2026-12-21 | 新增 CLIP STUDIO PAINT（.clip）：`CSFCHUNK` 容器、块容器瓦片结构、内嵌 SQLite 只读读取（D-051）；关闭主窗口直接以退出码 0 终止进程（D-052） |
 | v1.2.0 | 2026-12-21 | 新增 HTML / XML / SVG 标记解析（D-053）：标签即块、嵌套跟随标签、HTML 容错规则、注释与 CDATA 独立节点 |
+| 发布 | 2026-12-21 | v1.2.0 正式发布：源码提交 `8779241` 与 `v1.2.0` 标签已推送；GitHub Release 两个附件核对一致 |
 
 Phase 6 起测试范围收缩为框架底层与部分格式回归；不再保留旧格式/GUI 测试。
 当前 `dotnet test` 为 **262 passed**。

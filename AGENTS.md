@@ -6,8 +6,9 @@
 
 ## 1. 当前阶段
 
-**v1.2.0 已完成（本地）：CLIP STUDIO PAINT 解析（D-051）。v1.1.0 已发布（Phase 8 + issue#1 维护 + `caBX`/Note 清理 + MP3 + CRI USM + GGUF + PE/COFF）。** Phase 0–7 已完成，
-`dist/` 中保留 v1.1.0 发布物（已发布）与 v1.2.0 构建（未提交、未发布）。
+**v1.2.0 已发布：CLIP STUDIO PAINT 解析（D-051）+ 关闭窗口（D-052）+ 标记文本（D-053）。**
+Phase 0–7 已完成，`dist/` 中保留 v1.2.0 发布物；源码提交 `8779241` 与 `v1.2.0`
+标签已推送，GitHub Release 已发布。
 需要 .NET 10 Desktop Runtime（framework-dependent 单文件）。
 
 当前允许：

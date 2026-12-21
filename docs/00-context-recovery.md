@@ -59,10 +59,13 @@ FLAC  Blender .blend (uncompressed)  Protocol Buffers  Minecraft NBT (uncompress
 
 - Phase 0–8 完成；2026-11-19 发布 v1.0.1；2026-12-21 完成 v1.1.0（PNG `caBX`/JUMBF 解析 +
   已知内容 Note 清理，D-044/D-045；MP3 D-046；CRI USM D-047；取消格式内软上限 D-048；
-  GGUF D-049；PE/COFF D-050）。2026-12-21 v1.2.0 新增 CLIP（D-051），仅本地构建。
-- 发布物：`dist/UniversalParser_1.1.0.exe`（已发布）与 `dist/UniversalParser_1.2.0.exe`（仅本地，win-x64，单文件，framework-dependent）+
+  GGUF D-049；PE/COFF D-050）。2026-12-21 完成 v1.2.0（CLIP D-051；关闭窗口 D-052；标记文本 D-053）。
+- 发布物：`dist/UniversalParser_1.2.0.exe`（win-x64，单文件，framework-dependent）+
   `universalparser.limits.example.json`（无注释示例）。需要安装 .NET 10 Desktop Runtime (x64)。
   启动验证通过；发布记录见 `archive/release-1.1.0.md` 与 `archive/release-1.2.0.md`。
+- v1.2.0 源码提交 `8779241` 与标签 `v1.2.0` 已推送；
+  [GitHub Release](https://github.com/capacitor1/UniversalParser/releases/tag/v1.2.0) 已发布并确认为 latest，
+  两个附件大小与 SHA-256 均与本机 `dist/` 一致。
 - v1.0.1 源码提交 `cce6ec8` 与标签 `v1.0.1` 已推送；
   [GitHub Release](https://github.com/capacitor1/UniversalParser/releases/tag/v1.0.1)
   附件与本地 `dist/` 哈希一致；[Issue #1](https://github.com/capacitor1/UniversalParser/issues/1) 已按确认范围关闭。
@@ -132,4 +135,5 @@ v1.2.0     CLIP STUDIO PAINT（.clip）容器 + 内嵌 SQLite（D-051）
 | 2026-11-19 | 手动审查后推送 `cce6ec8` 与 `v1.0.1`；GitHub Release 两个附件校验通过；Issue #1 正文保留、评论记录处理范围并关闭；EXE 无截图启动验证通过 |
 | 2026-12-20 | v1.1.0：PNG `caBX` 解析为 JUMBF box 树 + CBOR 摘要（D-044）；移除已知内容的“未解码”Note，统一用派生长度条目表达（D-045）；新增 MP3 原始解析（ID3v2 + 逐帧头链 + ID3v1/APEv2 + Xing/Info/VBRI，D-046）；新增 CRI USM（Sofdec2）解析与 @UTF 表读取（D-047）；移除格式内私有软上限（D-048）；新增 GGUF 解析（D-049）；MaxDataLines 默认提升至 100,000 |
 | 2026-12-21 | v1.1.0 定版：新增 PE/COFF（EXE/DLL）纯格式解析（D-050）——DOS 头/COFF/可选头/数据目录/节表/各节原始字节/`<overlay>`，`.rsrc` 独立容器显示资源目录，仅有 `MZ` 时只解析 DOS 头；7,280 个系统 PE 样本树校验零错误；219 passed；产物 1,609,375 bytes，SHA-256 `FC01905D…C9B5E77F` |
-| 2026-12-21 | v1.2.0：新增 CLIP STUDIO PAINT（`.clip`）解析（D-051）与 HTML / XML / SVG 标记解析（D-053）——`CSFCHUNK` 容器、块容器瓦片结构、内嵌 SQLite 只读读取；标签即块、嵌套跟随标签、HTML void 与可省略结束标签、注释与 CDATA 独立节点、base64 只给长度。关闭主窗口直接终止进程（D-052）。8 个真实样本（最大 362 MB）树校验零错误；262 passed；仅本地构建 |
+| 2026-12-21 | v1.2.0：新增 CLIP STUDIO PAINT（`.clip`）解析（D-051）与 HTML / XML / SVG 标记解析（D-053）——`CSFCHUNK` 容器、块容器瓦片结构、内嵌 SQLite 只读读取；标签即块、嵌套跟随标签、HTML void 与可省略结束标签、注释与 CDATA 独立节点、base64 只给长度。关闭主窗口直接终止进程（D-052）。8 个真实样本（最大 362 MB）树校验零错误；262 passed |
+| 2026-12-21 | v1.2.0 发布：源码提交 `8779241` 与 `v1.2.0` 标签已推送；GitHub Release 两个附件重新下载核对，大小与 SHA-256 与本地 `dist/` 一致 |

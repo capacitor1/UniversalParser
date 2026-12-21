@@ -1,6 +1,6 @@
 # UniversalParser v1.2.0 发布记录
 
-> 日期：2026-12-21 · 类型：本地构建（未提交 git、未打标签、未发布 GitHub）
+> 日期：2026-12-21 · 类型：正式发布（源码提交 + `v1.2.0` 标签 + GitHub Release）
 
 ## 产物
 
@@ -96,15 +96,24 @@ CELSYS 未公开该格式，结构来自独立读取器的公开研究与对真�
   - `OpenTK.Graphics.xml` 33,549,279 bytes：497,087 节点，深度 6，2.9 s
   - 弹幕 XML 362,691,893 bytes：101,595 节点，深度 14，1.6 s
 
-
 ## 已知限制
 
 - 瓦片像素不解压，只给压缩长度、通道数与 `通道数 × 宽 × 高` 的派生未压缩长度。
 - 矢量、文本、3D、时间轴对象体与 `ParamScheme`/`ElemScheme` 语义不解析。
 - 内嵌 SQLite 只读；溢出页不拼接（本地前缀照常显示并标记），不做 `integrity_check`。
-- 仅 3 个真实样本；其他 CSP 版本的新 chunk tag 与新列保持 `Unparsed`。
+- 标记解析不做实体展开、CSS/JS 解析、DOM 规范化与编码探测；base64 正文只给长度。
+- 仅 3 个 `.clip` 样本；其他 CSP 版本的新 chunk tag 与新列保持 `Unparsed`。
 - 其余限制见 `docs/01-open-issues.md`。
 
-## 尚未完成
+## GitHub 发布（2026-12-21）
 
-- 未提交 git、未打标签、未发布 GitHub Release。
+- 源码提交 [`8779241`](https://github.com/capacitor1/UniversalParser/commit/8779241)
+  已推送到 `main`；`v1.2.0` 标签（annotated）指向该提交。
+- [UniversalParser v1.2.0 Release](https://github.com/capacitor1/UniversalParser/releases/tag/v1.2.0)
+  已正式发布（非 draft、非 prerelease），并确认为 latest。
+- 两个附件重新下载后核对，大小与 SHA-256 均与本地 `dist/` 一致：
+  - `UniversalParser_1.2.0.exe`：1,703,071 bytes，
+    SHA-256 `D3A8FC56CC70375B29892A53D42523D125902E428A5CB48CB33A530895277C75`。
+  - `universalparser.limits.example.json`：87 bytes，
+    SHA-256 `4AFC50ED862B83F07EE387F249BBC00078984B246C597221A2D464FD8FAD8D61`。
+- EXE 启动验证通过：进程存活、主窗口标题为 `Universal Parser`、文件版本 `1.2.0.0`；未截图。
