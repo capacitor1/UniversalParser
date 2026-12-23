@@ -121,6 +121,14 @@ internal static class IsoBmffFormatting
         return end < bytes.Length ? text + "\\0" : text;
     }
 
+    /// <summary>
+    /// Decodes a length-prefixed string that carries no encoding identifier: strict UTF-8 first,
+    /// then Windows-1252, then hex. Used by Nero chapter titles, which are UTF-8 in practice but
+    /// were written as Latin-1 by some muxers.
+    /// </summary>
+    public static string DisplayPredictedText(ReadOnlySpan<byte> bytes) =>
+        TextDecoding.DisplayPredicted(bytes);
+
     public static string ReadNullTerminatedText(ReadOnlySpan<byte> bytes, Encoding encoding) =>
         TextDecoding.DisplayNullTerminated(bytes, encoding);
 }

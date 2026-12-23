@@ -26,9 +26,11 @@
 | v1.2.0 | 2026-12-21 | 新增 CLIP STUDIO PAINT（.clip）：`CSFCHUNK` 容器、块容器瓦片结构、内嵌 SQLite 只读读取（D-051）；关闭主窗口直接以退出码 0 终止进程（D-052） |
 | v1.2.0 | 2026-12-21 | 新增 HTML / XML / SVG 标记解析（D-053）：标签即块、嵌套跟随标签、HTML 容错规则、注释与 CDATA 独立节点 |
 | 发布 | 2026-12-21 | v1.2.0 正式发布：源码提交 `8779241` 与 `v1.2.0` 标签已推送；GitHub Release 两个附件核对一致 |
+| v1.2.1 | 2026-12-23 | ISOBMFF 新增 Nero 章节列表 `chpl` 解析（D-054）；测试集按用户要求重置为仅保留本次 `chpl` 回归（6 passed） |
 
 Phase 6 起测试范围收缩为框架底层与部分格式回归；不再保留旧格式/GUI 测试。
-当前 `dotnet test` 为 **262 passed**。
+v1.2.1 起测试集按用户要求只保留当前任务相关用例。
+当前 `dotnet test` 为 **6 passed**。
 
 ---
 
@@ -36,7 +38,7 @@ Phase 6 起测试范围收缩为框架底层与部分格式回归；不再保留
 
 | 格式 | Parser id | 根节点 | 树命名 | 主要覆盖 |
 |---|---|---|---|---|
-| ISOBMFF | `isobmff` | `ISO Base Media File Format` | 4CC | 通用/电影/轨道/media/sample table/分片/QuickTime/3GPP/HEIF-AVIF；`stsd` 为叶子，sample entry/codec 以 `entry[n].` 字段输出 |
+| ISOBMFF | `isobmff` | `ISO Base Media File Format` | 4CC | 通用/电影/轨道/media/sample table/分片/QuickTime/3GPP/HEIF-AVIF/Nero `chpl` 章节；`stsd` 为叶子，sample entry/codec 以 `entry[n].` 字段输出 |
 | RIFF | `riff` | `Resource Interchange File Format` | 4CC（`RIFF:WAVE`、`LIST:INFO`） | RIFF/RIFX/RF64/BW64、WAVE/AVI/WebP/ANI/DLS/Wwise；OpenDML `indx`/`ix##`/`dmlh`；`LIST:movi` 整体 `Unparsed` |
 | EBML | `ebml` | `Extensible Binary Meta Language` | schema 名 | VINT、unknown size、RFC 9559 schema、Matroska/WebM；`SimpleBlock`/`Block`/`BlockVirtual` 高熵 `Unparsed` |
 | FLV | `flv` | `Flash Video` | 语义名 | header/tag、AMF0/AMF3、Enhanced 视频 Multitrack、传统 CodecID 12；不解码媒体 |

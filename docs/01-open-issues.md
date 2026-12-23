@@ -1,6 +1,6 @@
 # 01 — 剩余限制与已接受风险
 
-> 适用于 v1.2.0。Phase 6/7 的逐项关闭记录已归档到
+> 适用于 v1.2.1。Phase 6/7 的逐项关闭记录已归档到
 > `archive/01-issue-closeout-2026-11-17.md`；完整决策见 `02`。
 
 ---
@@ -41,6 +41,7 @@
 | PNG | `IDAT`/`fdAT` 不解压；不做像素、色彩管理或跨块一致性校验；JUMBF `xml`/`uuid`/`jp2c` 与未知 box 保持 `Unparsed` |
 | JPEG | 未注册 APP 整段 `Unparsed`；多段 ICC 不跨段拼接 |
 | ISOBMFF | 冷门 codec 私有 payload 不展开，按 D-017 加 `<Note>`；未知 box `Unparsed` |
+| ISOBMFF `chpl` | 只按 Nero 布局读章节起始时间与标题；version > 1 布局未知，只报诊断不猜测 |
 | MIDI | SysEx / Sequencer-Specific payload 只显示长度，不解释内容 |
 | PSD/PSB | RLE/ZIP 像素不解码；Adobe 私有 descriptor、adjustment/layer effect 与部分 mask/blending 细节可能只显示原始范围 |
 | Ogg | Vorbis/Theora setup header、Speex comment packet、FLAC 后续 metadata block 与音视频 packet 不解码 |
@@ -87,7 +88,7 @@
 ## 6. 发布验证
 
 - [x] `dotnet build`：0 warning / 0 error
-- [x] `dotnet test`：262 passed
+- [x] `dotnet test`：6 passed
 - [x] `dotnet format --verify-no-changes`
 - [x] 单文件 framework-dependent 发布到 `dist/`，启动验证通过
 - [x] 支持矩阵与 `05-implementation-history.md` 一致

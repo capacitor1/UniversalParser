@@ -43,6 +43,9 @@ internal static class IsoBmffBoxCatalog
         "gmin", "text", "tcmi", "stik", "hdvd", "mean", "covr", "clef", "prof", "enof",
         "csgm", "keys",
 
+        // Nero chapter list
+        "chpl",
+
         // HEIF / AVIF
         "pitm", "iloc", "idat", "infe", "colr", "hvcC", "ispe", "irot", "pixi", "ipma",
         "auxC", "imir", "clli", "av1C",

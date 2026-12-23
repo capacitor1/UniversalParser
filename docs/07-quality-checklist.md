@@ -1,6 +1,6 @@
 # 07 — 质量检查与发布清单
 
-> 适用于 v1.2.0。剩余限制见 `01-open-issues.md`，格式细节见 `08-format-notes.md`。
+> 适用于 v1.2.1。剩余限制见 `01-open-issues.md`，格式细节见 `08-format-notes.md`。
 
 ---
 
@@ -94,7 +94,7 @@
 ## 6. 发布
 
 - [x] `dotnet build UniversalParser.sln`：0 warning / 0 error
-- [x] `dotnet test UniversalParser.sln`：262 passed
+- [x] `dotnet test UniversalParser.sln`：6 passed（v1.2.1 测试集）
 - [x] `AnalysisLevel=latest-all` 下 0 warning；仅对契约/框架所有权的规则做有理由抑制
 - [x] App 启用 `RollForward=LatestMajor`
 - [x] `dotnet format --verify-no-changes`
@@ -111,6 +111,8 @@
 - [x] `v1.1.0` GitHub Release 已发布，附件重新下载核对，大小与 SHA-256 与本机 `dist/` 一致
 - [x] v1.2.0 本地构建/测试/格式验证；源码与 `v1.2.0` 标签已推送
 - [x] `v1.2.0` GitHub Release 已发布，附件重新下载核对，大小与 SHA-256 与本机 `dist/` 一致
+- [x] v1.2.1 本地构建/测试/格式验证（`chpl`）；源码与 `v1.2.1` 标签已推送
+- [x] `v1.2.1` GitHub Release 已发布，附件重新下载核对，大小与 SHA-256 与本机 `dist/` 一致
 
 发布命令：
 

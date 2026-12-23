@@ -100,6 +100,7 @@ internal static class IsoBmffBoxParsers
 
             // QuickTime metadata and text atoms
             "keys" => QuickTimeBoxes.Keys(context, node, header, data, fields),
+            "chpl" => ChapterBoxes.Chpl(context, node, header, data, fields),
             "mean" => QuickTimeBoxes.Mean(context, node, header, data, fields),
             "name" => QuickTimeBoxes.Name(context, node, header, data, fields),
             "data" => QuickTimeBoxes.Data(context, node, header, data, fields),

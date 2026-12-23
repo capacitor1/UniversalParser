@@ -1,6 +1,6 @@
 # 02 — 产品决策记录
 
-> 适用于 v1.2.0。当前生效规则在本文件；D-001 ~ D-051 的完整理由、实现含义、
+> 适用于 v1.2.1。当前生效规则在本文件；D-001 ~ D-054 的完整理由、实现含义、
 > 验收标准与历史背景见 `archive/02-product-decisions-full.md`。
 > 两者冲突时，以本文件的当前规则为准；需要恢复历史细节时再查 archive。
 
@@ -63,6 +63,7 @@
 | D-051 | 新增 CLIP STUDIO PAINT（.clip）容器与内嵌数据库解析 | 生效 |
 | D-052 | 关闭主窗口直接以退出码 0 终止进程，不做控件逐节点销毁 | 生效 |
 | D-053 | 新增 HTML / XML / SVG 纯文本标记解析 | 生效 |
+| D-054 | ISOBMFF 新增 Nero 章节列表 `chpl` 解析 | 生效 |
 
 ---
 
@@ -158,7 +159,10 @@
 - EXIF：JPEG APP1、PNG `eXIf`、PSD 1058/1059 共用 IFD walker；ID3v2 支持 v2.2/2.3/2.4
   （D-018）。MakerNote/缩略图只标注，不解码。
 - ISOBMFF：补齐 ASC、H.264 SPS/PPS 几何、全部 FLAC metadata block、HEIF `fdel`、`alis`
-  tag 表；冷门 codec 私有 payload 不继续展开（D-019）。
+  tag 表；冷门 codec 私有 payload 不继续展开（D-019）。`chpl` 按 Nero 扩展解析
+  version/flags/`reserved`（仅 version 1）/`chapter_count`(1 字节) 与每个章节的
+  `start_time`(100 ns)+`title_length`+`title`；标题无编码标识，按严格 UTF-8 → Windows-1252
+  → hex 预测（D-054）。
 - JPEG APP0–APP15 按 payload 开头的 Identifier 分派，不按 APP 序号猜测；注册 Exif、ICC、
   XMP、Photoshop 8BIM、Adobe；其余保持 `Unparsed`（D-023、D-036）。
 - FBX footer 仅当尾部签名、零填充与范围符合已确认 framing 时拆成

@@ -26,7 +26,8 @@
 
 ## 2. ISOBMFF
 
-**规范**：ISO/IEC 14496-12；相关 14496-15（AVC/HEVC）、23008-12（HEIF）、AV1 ISOBMFF。
+**规范**：ISO/IEC 14496-12；相关 14496-15（AVC/HEVC）、23008-12（HEIF）、AV1 ISOBMFF；
+Nero `chpl` 为无正式规范的实践布局（对照 FFmpeg `mov_read_chpl`、TagLib、mp4-core）。
 
 **标识**：普通 box `size`(4) + `type`(4) + payload；`size == 1` 用 8 字节 `largesize`；
 `size == 0` 延伸到父容器末尾；`uuid` 额外 16 字节 type；FullBox 有 version+flags。
@@ -51,6 +52,7 @@ trep/gmhd`。容器前缀按规范跳过：`meta` 区分 ISO FullBox 与 Apple �
   swre/date/name/thmb`。
 - 引用/分组：`iref` 的 `dimg/base/eroi/evir/exbl/mask/mint/pred/prem/rpds/auxr/fdel/auxl/cdsc`；
   `tref` 的常见 4CC；`grpl` entity-to-group。
+- 章节：Nero `chpl`（version 0/1，1 字节 `chapter_count`，100 ns `start_time`，UTF-8 标题）。
 - sample entry/codec：`avcC`（含 SPS/PPS 几何）、`hvcC/hvcE`、`esds`（含 AudioSpecificConfig）、
   `av1C`、`dfLa`（全部 metadata block）、`dOps/dac3/dec3/dvcC/dvvC/dvwC/vpcC`、
   `SmDm/CoLL/btrt/pasp/colr/clap/srat/frma/schm/sinf/schi/wave`、`uri /uriI/name`、
@@ -65,6 +67,10 @@ trep/gmhd`。容器前缀按规范跳过：`meta` 区分 ISO FullBox 与 Apple �
 
 **已知坑**：
 
+- `chpl` 是 Nero 扩展，不在 ISO/IEC 14496-12 内：`chapter_count` 是 **1 字节**（上限 255）。
+  mp4-core 记录 Adobe FLV 规范把该字段描述为 4 字节，按规范实现会在真实文件上错位；
+  `reserved` 4 字节只在 version 1 存在；version > 1 布局未知，只报 `UNSUPPORTED_VERSION`，不猜。
+- `chpl` 时间单位是 100 ns；标题没有编码标识，用严格 UTF-8 → Windows-1252 → hex 预测。
 - `stsd` 音频 sample entry：6 字节 reserved 后要跳过 `revision`(u16)+`vendor`(u32)，
   否则会把 `channelcount`/`samplesize` 当成采样率。
 - `(int)payloadSize` 会截断；64 位 `largesize > long.MaxValue` 拒绝为非法长度。

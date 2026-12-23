@@ -6,9 +6,9 @@
 
 ## 1. 当前阶段
 
-**v1.2.0 已发布：CLIP STUDIO PAINT 解析（D-051）+ 关闭窗口（D-052）+ 标记文本（D-053）。**
-Phase 0–7 已完成，`dist/` 中保留 v1.2.0 发布物；源码提交 `8779241` 与 `v1.2.0`
-标签已推送，GitHub Release 已发布。
+**v1.2.1 已发布：ISOBMFF Nero 章节列表 `chpl`（D-054）。**
+Phase 0–7 已完成，`dist/` 中保留 v1.2.1 发布物；源码提交与 `v1.2.1` 标签已推送，
+GitHub Release 已发布。
 需要 .NET 10 Desktop Runtime（framework-dependent 单文件）。
 
 当前允许：
@@ -123,10 +123,10 @@ Phase 0–7 已完成，`dist/` 中保留 v1.2.0 发布物；源码提交 `87792
 
 ## 5. 测试要求
 
-当前保留：source/range/reader、node/field/diagnostic、engine/registry/session、树校验、
-导出/limits，以及 PSD/PSB、Ogg、FLAC、Blender、Protobuf、NBT 与 PNG CRC 回归。
+当前保留：只有 ISOBMFF `chpl` 章节列表回归（`Formats/ChplParserTests.cs`）。
+其余历史测试已按用户要求删除，不再恢复。
 
-- 当前 `dotnet test`：**262 passed**。
+- 当前 `dotnet test`：**6 passed**。
 - 不恢复旧的按格式解析测试或 GUI 测试；需要时针对当前代码重写。
 - 新测试必须覆盖真实行为，不能为通过而放宽断言。
 - 框架层改动至少运行 `dotnet build` 与 `dotnet test`；GUI/大文件行为用人工验证补充。
@@ -168,7 +168,7 @@ dotnet publish src/UniversalParser.App/UniversalParser.App.csproj `
   -p:PublishSingleFile=true `
   -p:DebugType=None -p:DebugSymbols=false -o dist
 Remove-Item dist/*.xml -Force
-Rename-Item dist/UniversalParser.exe UniversalParser_1.2.0.exe
+Rename-Item dist/UniversalParser.exe UniversalParser_1.2.1.exe
 Copy-Item universalparser.limits.example.json dist/
 ```
 

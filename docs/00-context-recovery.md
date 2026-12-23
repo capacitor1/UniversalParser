@@ -1,6 +1,6 @@
 # 00 — 上下文恢复摘要
 
-> 上下文丢失后先读这一页；适用版本 2026-12-21（v1.2.0）。
+> 上下文丢失后先读这一页；适用版本 2026-12-23（v1.2.1）。
 
 ---
 
@@ -55,14 +55,16 @@ FLAC  Blender .blend (uncompressed)  Protocol Buffers  Minecraft NBT (uncompress
 
 ---
 
-## 4. 当前状态（v1.2.0）
+## 4. 当前状态（v1.2.1）
 
 - Phase 0–8 完成；2026-11-19 发布 v1.0.1；2026-12-21 完成 v1.1.0（PNG `caBX`/JUMBF 解析 +
   已知内容 Note 清理，D-044/D-045；MP3 D-046；CRI USM D-047；取消格式内软上限 D-048；
   GGUF D-049；PE/COFF D-050）。2026-12-21 完成 v1.2.0（CLIP D-051；关闭窗口 D-052；标记文本 D-053）。
-- 发布物：`dist/UniversalParser_1.2.0.exe`（win-x64，单文件，framework-dependent）+
+  2026-12-23 完成 v1.2.1（ISOBMFF Nero `chpl` 章节列表，D-054）。
+- 发布物：`dist/UniversalParser_1.2.1.exe`（win-x64，单文件，framework-dependent）+
   `universalparser.limits.example.json`（无注释示例）。需要安装 .NET 10 Desktop Runtime (x64)。
-  启动验证通过；发布记录见 `archive/release-1.1.0.md` 与 `archive/release-1.2.0.md`。
+  v1.2.1 源码提交与标签 `v1.2.1` 已推送；GitHub Release 已发布并确认为 latest，
+  两个附件大小与 SHA-256 均与本机 `dist/` 一致（发布记录见 `archive/release-1.2.1.md`）。
 - v1.2.0 源码提交 `8779241` 与标签 `v1.2.0` 已推送；
   [GitHub Release](https://github.com/capacitor1/UniversalParser/releases/tag/v1.2.0) 已发布并确认为 latest，
   两个附件大小与 SHA-256 均与本机 `dist/` 一致。
@@ -72,9 +74,9 @@ FLAC  Blender .blend (uncompressed)  Protocol Buffers  Minecraft NBT (uncompress
 - v1.1.0 源码提交 `aaa84e9` 与标签 `v1.1.0` 已推送；
   [GitHub Release](https://github.com/capacitor1/UniversalParser/releases/tag/v1.1.0) 已发布并确认为 latest，
   两个附件大小与 SHA-256 均与本机 `dist/` 一致。
-- `dotnet build` 0 warning / 0 error（`AnalysisLevel=latest-all`）；`dotnet test` **262 passed**；
+- `dotnet build` 0 warning / 0 error（`AnalysisLevel=latest-all`）；`dotnet test` **6 passed**；
   `dotnet format --verify-no-changes` 通过。
-- 测试只用内存构造样本；`fixtures/` 只放临时真实样本，验证后删除。
+- 测试集在 v1.2.1 按用户要求清空重来，只保留 `chpl` 回归（内存构造样本）。
 - 格式状态：除 PSD/PSB 为**不稳定**外，其余格式均为稳定原始解析。
 - 已知限制与暂缓项见 `01-open-issues.md`；不再自动扩展范围。
 
@@ -92,7 +94,7 @@ FLAC  Blender .blend (uncompressed)  Protocol Buffers  Minecraft NBT (uncompress
 | 6 | `05-implementation-history.md` | 阶段历史、格式覆盖矩阵 |
 | 7 | `07-quality-checklist.md` | 发布与验收检查表 |
 | 8 | `08-format-notes.md` | 各格式规范来源、范围语义、已知坑 |
-| — | `archive/` | 已完成决策全文、格式笔记全文、Phase 6 收尾记录、v1.0.0 / v1.0.1 / v1.1.0 发布记录 |
+| — | `archive/` | 已完成决策全文、格式笔记全文、Phase 6 收尾记录、v1.0.0 / v1.0.1 / v1.1.0 / v1.2.0 / v1.2.1 发布记录 |
 
 **冲突处理优先级：**
 
@@ -119,6 +121,7 @@ v1.1.0     PNG caBX（D-044）、已知内容不写“未解码”Note（D-045�
            PE/COFF（EXE/DLL，D-050）
 v1.2.0     CLIP STUDIO PAINT（.clip）容器 + 内嵌 SQLite（D-051）
            HTML/XML/SVG 标记解析（D-053）
+v1.2.1     ISOBMFF Nero 章节列表 `chpl`（D-054）
 ```
 
 后续工作必须有明确任务；不因“版本发布”自动解禁 `01` 中的暂缓项。
@@ -137,3 +140,5 @@ v1.2.0     CLIP STUDIO PAINT（.clip）容器 + 内嵌 SQLite（D-051）
 | 2026-12-21 | v1.1.0 定版：新增 PE/COFF（EXE/DLL）纯格式解析（D-050）——DOS 头/COFF/可选头/数据目录/节表/各节原始字节/`<overlay>`，`.rsrc` 独立容器显示资源目录，仅有 `MZ` 时只解析 DOS 头；7,280 个系统 PE 样本树校验零错误；219 passed；产物 1,609,375 bytes，SHA-256 `FC01905D…C9B5E77F` |
 | 2026-12-21 | v1.2.0：新增 CLIP STUDIO PAINT（`.clip`）解析（D-051）与 HTML / XML / SVG 标记解析（D-053）——`CSFCHUNK` 容器、块容器瓦片结构、内嵌 SQLite 只读读取；标签即块、嵌套跟随标签、HTML void 与可省略结束标签、注释与 CDATA 独立节点、base64 只给长度。关闭主窗口直接终止进程（D-052）。8 个真实样本（最大 362 MB）树校验零错误；262 passed |
 | 2026-12-21 | v1.2.0 发布：源码提交 `8779241` 与 `v1.2.0` 标签已推送；GitHub Release 两个附件重新下载核对，大小与 SHA-256 与本地 `dist/` 一致 |
+| 2026-12-23 | v1.2.1：ISOBMFF 新增 Nero 章节列表 `chpl`（D-054）——version 0/1、1 字节 `chapter_count`、100 ns `start_time` + 1 字节 `title_length` + UTF-8 标题；真实样本（5.1 GB、26 章）字段与标题全部正确、零诊断；人工测试确认无误。按用户要求删除全部旧测试，只保留 `chpl` 回归（6 passed） |
+| 2026-12-23 | v1.2.1 发布：源码提交与 `v1.2.1` 标签已推送；GitHub Release 两个附件重新下载核对，大小与 SHA-256 与本地 `dist/` 一致 |
