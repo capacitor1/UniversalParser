@@ -141,4 +141,4 @@ v1.2.1     ISOBMFF Nero 章节列表 `chpl`（D-054）
 | 2026-12-21 | v1.2.0：新增 CLIP STUDIO PAINT（`.clip`）解析（D-051）与 HTML / XML / SVG 标记解析（D-053）——`CSFCHUNK` 容器、块容器瓦片结构、内嵌 SQLite 只读读取；标签即块、嵌套跟随标签、HTML void 与可省略结束标签、注释与 CDATA 独立节点、base64 只给长度。关闭主窗口直接终止进程（D-052）。8 个真实样本（最大 362 MB）树校验零错误；262 passed |
 | 2026-12-21 | v1.2.0 发布：源码提交 `8779241` 与 `v1.2.0` 标签已推送；GitHub Release 两个附件重新下载核对，大小与 SHA-256 与本地 `dist/` 一致 |
 | 2026-12-23 | v1.2.1：ISOBMFF 新增 Nero 章节列表 `chpl`（D-054）——version 0/1、1 字节 `chapter_count`、100 ns `start_time` + 1 字节 `title_length` + UTF-8 标题；真实样本（5.1 GB、26 章）字段与标题全部正确、零诊断；人工测试确认无误。按用户要求删除全部旧测试，只保留 `chpl` 回归（6 passed） |
-| 2026-12-23 | v1.2.1 发布：源码提交与 `v1.2.1` 标签已推送；GitHub Release 两个附件重新下载核对，大小与 SHA-256 与本地 `dist/` 一致 |
+| 2026-12-23 | v1.2.1 发布：源码提交 `52e718b` 与 `v1.2.1` 标签已推送；GitHub Release 两个附件重新下载核对，大小与 SHA-256 与本地 `dist/` 一致 |

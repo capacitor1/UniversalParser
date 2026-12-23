@@ -11,8 +11,8 @@ dist/
 ```
 
 - Windows x64、framework-dependent、单文件发布；目标机器需要 **.NET 10 Desktop Runtime (x64)**。
-- 文件版本：`1.2.1.0`；产品版本：`1.2.1+<commit>`。
-- SHA-256（exe）：`BDA3A43C4B0EF922664CA5683E513291891F7F01BAF636D87491D89C6C05F192`
+- 文件版本：`1.2.1.0`；产品版本：`1.2.1+52e718b91d1374de455990024faf306024da8f7a`。
+- SHA-256（exe）：`C72E370213085AB64B83FEC5E7AAC2ABEB9A97BA461B677413A8E4B2C2ABE9DD`
 - SHA-256（limits 示例）：`4AFC50ED862B83F07EE387F249BBC00078984B246C597221A2D464FD8FAD8D61`
 - 启动验证通过：进程存活、主窗口标题为 `Universal Parser`（未截图）。
 - 未做代码签名、压缩打包或安装器。
@@ -81,6 +81,20 @@ PSD/PSB、Ogg、FLAC、GGUF、MP3、PE、CLIP、Markup、PNG 等），只保留�
 - `chpl` 只解析章节起始时间与标题；章节结束时间由下一条起始时间给出，不额外合成。
 - version > 1 的布局未知，只报诊断，不解析。
 - 其余限制见 `docs/01-open-issues.md`。
+
+## GitHub 发布（2026-12-23）
+
+- 源码提交 [`52e718b`](https://github.com/capacitor1/UniversalParser/commit/52e718b)
+  已推送到 `main`；`v1.2.1` 标签（annotated，`873a956`）指向该提交。
+- [UniversalParser v1.2.1 Release](https://github.com/capacitor1/UniversalParser/releases/tag/v1.2.1)
+  已正式发布（非 draft、非 prerelease），并确认为 latest。
+- 两个附件重新下载后核对，大小与 SHA-256 均与本地 `dist/` 一致：
+  - `UniversalParser_1.2.1.exe`：1,704,607 bytes，
+    SHA-256 `C72E370213085AB64B83FEC5E7AAC2ABEB9A97BA461B677413A8E4B2C2ABE9DD`。
+  - `universalparser.limits.example.json`：87 bytes，
+    SHA-256 `4AFC50ED862B83F07EE387F249BBC00078984B246C597221A2D464FD8FAD8D61`。
+- EXE 启动验证通过：进程存活、主窗口标题为 `Universal Parser`、文件版本 `1.2.1.0`；未截图。
+- 发布前经人工测试确认：真实样本 26 章的起始时间与标题全部正确。
 
 ## 文档同步
 
