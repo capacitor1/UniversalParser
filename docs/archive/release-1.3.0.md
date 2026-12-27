@@ -11,8 +11,8 @@ dist/
 ```
 
 - Windows x64，framework-dependent 单文件；运行需要 **.NET 10 Desktop Runtime (x64)**。
-- 文件版本：`1.3.0.0`；产品版本：`1.3.0+<commit>`。
-- SHA-256（exe）：`5B8FF62CC57D058037B34D3703F8E6150BD4C7C89F7D039300F690754631B36F`
+- 文件版本：`1.3.0.0`；产品版本：`1.3.0+ec252031ba00c6d7fc670941bf393b2f8f75bf1c`。
+- SHA-256（exe）：`461069A1838E8D0DC14CB4D1FC9F9A69C0C549B730358F6B4ED6794BB4908A0E`
 - SHA-256（limits 示例）：`4AFC50ED862B83F07EE387F249BBC00078984B246C597221A2D464FD8FAD8D61`（与本机示例同一文件）
 - 启动验证通过：进程存活、主窗口标题为 `Universal Parser`、文件版本 `1.3.0.0`；未截图。
 - 未做代码签名、未打包、未做安装器。
