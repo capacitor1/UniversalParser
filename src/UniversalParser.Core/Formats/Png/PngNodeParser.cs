@@ -33,9 +33,9 @@ internal static class PngNodeParser
             return ParseSignature(context, node);
         }
 
-        if (PngJumbf.TryGetOffset(node.StableId, out var jumbfOffset))
+        if (JumbfParser.TryGetOffset(node.StableId, out var jumbfOffset))
         {
-            return PngJumbf.ParseNode(context, node, jumbfOffset);
+            return JumbfParser.ParseNode(context, node, jumbfOffset);
         }
 
         if (TryGetChunkOffset(node.StableId, out var offset))

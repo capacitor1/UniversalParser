@@ -120,6 +120,61 @@ internal static class BoundedReaderExtensions
         return true;
     }
 
+    /// <summary>
+    /// Reads a null-terminated byte string up to <paramref name="maxBytes"/>. Returns false when the
+    /// terminator is missing or the budget is exhausted; <paramref name="exceeded"/> distinguishes a
+    /// too-long string from a string that ran into the end of the block.
+    /// </summary>
+    public static bool TryReadNullTerminated(
+        this IBoundedReader reader,
+        int maxBytes,
+        out byte[] bytes,
+        out SourceRange range,
+        out bool exceeded)
+    {
+        ArgumentNullException.ThrowIfNull(reader);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxBytes);
+
+        var start = reader.Position;
+        var buffer = new byte[Math.Min(64, maxBytes)];
+        var length = 0;
+        exceeded = false;
+        while (reader.Remaining > 0)
+        {
+            if (!reader.TryByte(out var value))
+            {
+                break;
+            }
+
+            if (value == 0)
+            {
+                bytes = buffer.AsSpan(0, length).ToArray();
+                range = new SourceRange(start, length);
+                return true;
+            }
+
+            if (length == maxBytes)
+            {
+                bytes = buffer.AsSpan(0, length).ToArray();
+                range = new SourceRange(start, length);
+                exceeded = true;
+                return false;
+            }
+
+            if (length == buffer.Length)
+            {
+                var next = (int)Math.Min((long)buffer.Length * 2, maxBytes);
+                Array.Resize(ref buffer, next);
+            }
+
+            buffer[length++] = value;
+        }
+
+        bytes = buffer.AsSpan(0, length).ToArray();
+        range = new SourceRange(start, length);
+        return false;
+    }
+
     public static byte[] ReadRemainingPrefix(
         this IBoundedReader reader,
         int maxBytes,

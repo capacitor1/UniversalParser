@@ -1,6 +1,6 @@
 # 01 — 剩余限制与已接受风险
 
-> 适用于 v1.2.1。Phase 6/7 的逐项关闭记录已归档到
+> 适用于 v1.3.0。Phase 6/7 的逐项关闭记录已归档到
 > `archive/01-issue-closeout-2026-11-17.md`；完整决策见 `02`。
 
 ---
@@ -39,7 +39,7 @@
 | ASF | Data Packets 不切分；Index Blocks、加密/签名/脚本等未实现对象保持 `Unparsed` |
 | FBX | ASCII 交给 Raw；deflate 数组不解压；对象/连接语义不解析；未知 footer 整体 `Unparsed` |
 | PNG | `IDAT`/`fdAT` 不解压；不做像素、色彩管理或跨块一致性校验；JUMBF `xml`/`uuid`/`jp2c` 与未知 box 保持 `Unparsed` |
-| JPEG | 未注册 APP 整段 `Unparsed`；多段 ICC 不跨段拼接 |
+| JPEG | 未注册 APP 整段 `Unparsed`；多段 ICC 不跨段拼接；MP Attribute IFD 不解释；JPEG XT 多 packet 不跨段拼接 |
 | ISOBMFF | 冷门 codec 私有 payload 不展开，按 D-017 加 `<Note>`；未知 box `Unparsed` |
 | ISOBMFF `chpl` | 只按 Nero 布局读章节起始时间与标题；version > 1 布局未知，只报诊断不猜测 |
 | MIDI | SysEx / Sequencer-Specific payload 只显示长度，不解释内容 |
@@ -88,7 +88,7 @@
 ## 6. 发布验证
 
 - [x] `dotnet build`：0 warning / 0 error
-- [x] `dotnet test`：6 passed
+- [x] `dotnet test`：17 passed
 - [x] `dotnet format --verify-no-changes`
 - [x] 单文件 framework-dependent 发布到 `dist/`，启动验证通过
 - [x] 支持矩阵与 `05-implementation-history.md` 一致

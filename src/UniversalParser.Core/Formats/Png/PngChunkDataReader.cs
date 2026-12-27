@@ -51,55 +51,6 @@ internal sealed class PngChunkDataReader : IBoundedReader
         return true;
     }
 
-    /// <summary>
-    /// Reads a null-terminated byte string up to <paramref name="maxBytes"/>. Returns false when the
-    /// terminator is missing or the budget is exhausted; <paramref name="exceeded"/> distinguishes a
-    /// too-long string from a string that ran into the end of the chunk.
-    /// </summary>
-    public bool TryReadNullTerminated(
-        int maxBytes,
-        out byte[] bytes,
-        out SourceRange range,
-        out bool exceeded)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxBytes);
-
-        var start = _reader.Position;
-        var buffer = new byte[Math.Min(64, maxBytes)];
-        var length = 0;
-        exceeded = false;
-        while (_reader.Remaining > 0)
-        {
-            var value = _reader.ReadByte();
-            if (value == 0)
-            {
-                bytes = buffer.AsSpan(0, length).ToArray();
-                range = new SourceRange(start, length);
-                return true;
-            }
-
-            if (length == maxBytes)
-            {
-                bytes = buffer.AsSpan(0, length).ToArray();
-                range = new SourceRange(start, length);
-                exceeded = true;
-                return false;
-            }
-
-            if (length == buffer.Length)
-            {
-                var next = (int)Math.Min((long)buffer.Length * 2, maxBytes);
-                Array.Resize(ref buffer, next);
-            }
-
-            buffer[length++] = value;
-        }
-
-        bytes = buffer.AsSpan(0, length).ToArray();
-        range = new SourceRange(start, length);
-        return false;
-    }
-
     /// <summary>Advances to the end of the chunk without materializing the remaining bytes.</summary>
     public void SkipRemaining() => _reader.Skip(_reader.Remaining);
 

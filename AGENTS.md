@@ -6,9 +6,9 @@
 
 ## 1. 当前阶段
 
-**v1.2.1 已发布：ISOBMFF Nero 章节列表 `chpl`（D-054）。**
-Phase 0–7 已完成，`dist/` 中保留 v1.2.1 发布物；源码提交与 `v1.2.1` 标签已推送，
-GitHub Release 已发布。
+**v1.3.0 本地更新：JPEG 多流容器、`JP`/`MPF` APPn 分派与共享 JUMBF（D-055）。**
+Phase 0–7 已完成；`dist/` 中保留 v1.3.0 产物。按用户要求本次**只在本地更新**：未提交、
+未打标签、未推送 GitHub；v1.2.1 仍是已发布的 GitHub Release。
 需要 .NET 10 Desktop Runtime（framework-dependent 单文件）。
 
 当前允许：
@@ -126,7 +126,7 @@ GitHub Release 已发布。
 当前保留：只有 ISOBMFF `chpl` 章节列表回归（`Formats/ChplParserTests.cs`）。
 其余历史测试已按用户要求删除，不再恢复。
 
-- 当前 `dotnet test`：**6 passed**。
+- 当前 `dotnet test`：**17 passed**（`chpl` 6 + JPEG 容器 11）。
 - 不恢复旧的按格式解析测试或 GUI 测试；需要时针对当前代码重写。
 - 新测试必须覆盖真实行为，不能为通过而放宽断言。
 - 框架层改动至少运行 `dotnet build` 与 `dotnet test`；GUI/大文件行为用人工验证补充。
@@ -168,7 +168,7 @@ dotnet publish src/UniversalParser.App/UniversalParser.App.csproj `
   -p:PublishSingleFile=true `
   -p:DebugType=None -p:DebugSymbols=false -o dist
 Remove-Item dist/*.xml -Force
-Rename-Item dist/UniversalParser.exe UniversalParser_1.2.1.exe
+Rename-Item dist/UniversalParser.exe UniversalParser_1.3.0.exe
 Copy-Item universalparser.limits.example.json dist/
 ```
 

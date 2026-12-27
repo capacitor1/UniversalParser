@@ -2,7 +2,7 @@
 
 [![.NET](https://img.shields.io/badge/.NET-10-512BD4)](https://dotnet.microsoft.com/)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64-0078D6)](#系统要求)
-[![Version](https://img.shields.io/badge/version-1.2.1-success)](#版本)
+[![Version](https://img.shields.io/badge/version-1.3.0-success)](#版本)
 [![Tests](https://img.shields.io/badge/tests-6%20passed-brightgreen)](#构建与测试)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
@@ -45,7 +45,8 @@ tree, inspect fields and hex, and export a diagnostic report.*
 - **故障分析报告**：导出带偏移、字段与诊断的文本报告；Hex 固定首尾各 128 KiB。
 - **诊断而非校验**：解析失败返回**部分结果 + 诊断**，不中断、不丢失已解析内容。
 - **统计视图**：块数量、类型分布与大小汇总。
-- **C2PA 溯源**：PNG `caBX` 块解析为 JUMBF box 树，并给出 CBOR 内容摘要。
+- **C2PA 溯源**：PNG `caBX` 与 JPEG `JP` 解析为 JUMBF box 树，并给出 CBOR 内容摘要。
+- **多图容器**：首尾相连的多个 JPEG 流、MPF 多图索引与 JPEG XT 分段都能逐块查看。
 - **可执行映像结构**：EXE/DLL 显示节表和 `.rsrc` 资源目录，节内容保持原始字节。
 - **章节列表**：MP4 / M4B 的 Nero `chpl` 给出每章起始时间与标题。
 - **可配置读取上限**：`ParseLimits` 为唯一默认来源，可用 exe 旁的 JSON 局部覆盖。
@@ -64,7 +65,7 @@ tree, inspect fields and hex, and export a diagnostic report.*
 | 标记文本 | HTML / XML / SVG（标签即块，嵌套跟随标签） |
 | 模型权重 | GGUF（GGML Universal File） |
 | 其他 | Raw（无结构回退） |
-| 内嵌元数据 | EXIF、ID3v2、ICC、8BIM、JUMBF / C2PA（PNG `caBX`） |
+| 内嵌元数据 | EXIF、ID3v2、ICC、8BIM、JUMBF / C2PA（PNG `caBX`、JPEG `JP`）、MPF（CIPA DC-007） |
 
 未知块不会猜测：一律显示为显式 `Unparsed` 节点并保留 raw 前缀。
 
@@ -81,11 +82,11 @@ tree, inspect fields and hex, and export a diagnostic report.*
 1. 从 [Releases](../../releases) 下载两个附件，放在同一目录：
 
    ```text
-   UniversalParser_1.2.1.exe                 Windows x64，单文件，framework-dependent
+   UniversalParser_1.3.0.exe                 Windows x64，单文件，framework-dependent
    universalparser.limits.example.json       可选限制配置示例
    ```
 
-2. 双击 `UniversalParser_1.2.1.exe` 启动。
+2. 双击 `UniversalParser_1.3.0.exe` 启动。
 3. 打开文件后，在左侧结构树中选择节点，右侧查看字段与 Hex。
 
 ## 配置
@@ -117,7 +118,7 @@ dotnet format UniversalParser.sln --verify-no-changes
 ```
 
 当前状态：`dotnet build` 0 warning / 0 error（含 `AnalysisLevel=latest-all`），
-`dotnet test` **6 passed**（v1.2.1 起测试只保留当前任务相关用例）。
+`dotnet test` **17 passed**（`chpl` 6 + JPEG 容器 11）。
 
 发布：
 
@@ -200,6 +201,7 @@ fixtures/                    临时真实样本（验证后删除，自动化测
 | 1.1.0 | 2026-12-21 | PNG `caBX` C2PA/JUMBF 解析（box 树 + CBOR 摘要）；新增 MP3、CRI USM（Sofdec2）、GGUF 与 PE/COFF（EXE/DLL）原始解析；移除“数据未解码”类 Note，改为统一的 `<UnparsedLength>` / `<PayloadLength>` 说明；[GitHub Release](https://github.com/capacitor1/UniversalParser/releases/tag/v1.1.0) 已发布 |
 | 1.2.0 | 2026-12-21 | 新增 CLIP STUDIO PAINT（`.clip`）与 HTML / XML / SVG 标记解析；关闭主窗口直接终止进程；[GitHub Release](https://github.com/capacitor1/UniversalParser/releases/tag/v1.2.0) 已发布 |
 | 1.2.1 | 2026-12-23 | ISOBMFF 新增 Nero 章节列表 `chpl`（`moov/udta/chpl`）解析：版本 0/1、1 字节章节数、100 ns 起始时间与 UTF-8 标题；[GitHub Release](https://github.com/capacitor1/UniversalParser/releases/tag/v1.2.1) 已发布 |
+| 1.3.0 | 2026-12-27 | JPEG 支持多 JPEG 流首尾相连（`Image[n]`）与 APPn 的 `MPF`（CIPA DC-007 多图索引）、`JP`（JPEG XT / JUMBF / C2PA）标识符；JUMBF 与 CBOR 解析与 PNG `caBX` 共用 |
 
 ## 许可证
 

@@ -2,20 +2,23 @@ using System.Buffers.Binary;
 using System.Collections.Immutable;
 using System.Globalization;
 using System.Text;
+using System.Text.Unicode;
 using UniversalParser.Core.Binary;
+using UniversalParser.Core.Formatting;
 using UniversalParser.Core.Model;
 using UniversalParser.Core.Parsing;
 
-namespace UniversalParser.Core.Formats.Png;
+namespace UniversalParser.Core.Formats.Embedded;
 
 /// <summary>
-/// JUMBF (ISO/IEC 19566-5) box framing used by the PNG <c>caBX</c> chunk that carries a C2PA
-/// manifest store. Only box headers are read while building the tree, so a multi-megabyte
-/// signature box still costs one header read; payload fields are produced on demand.
+/// JUMBF (ISO/IEC 19566-5) box framing and content fields. It is shared by every carrier that
+/// embeds a JUMBF box stream: the PNG <c>caBX</c> chunk and a JPEG APPn segment whose identifier
+/// is <c>JP</c>. Only box headers are read while building the tree, so a multi-megabyte signature
+/// box still costs one header read; payload fields are produced on demand.
 /// </summary>
-internal static class PngJumbf
+internal static class JumbfParser
 {
-    public const string StableIdPrefix = "png:jumbf:";
+    public const string StableIdPrefix = "jumbf:";
 
     /// <summary>Box types whose payload layout this parser interprets.</summary>
     private static readonly HashSet<string> InterpretedTypes = new(StringComparer.Ordinal)
@@ -45,7 +48,7 @@ internal static class PngJumbf
         }
 
         var size = BinaryPrimitives.ReadUInt32BigEndian(prefix);
-        var type = PngFormatting.DecodeChunkType(prefix[4..8]);
+        var type = JumbfFormatting.DecodeBoxType(prefix[4..8]);
         if (size == 0)
         {
             // Open-ended box: it fills the rest of its parent, exactly like ISO BMFF.
@@ -119,7 +122,7 @@ internal static class PngJumbf
         {
             var fields = context.CreateFieldList();
             AppendBoxFields(context, fields, header, node);
-            var title = $"{DescribeType(header.Type)} '{PngFormatting.FormatChunkType(header.Type)}'";
+            var title = $"{DescribeType(header.Type)} '{JumbfFormatting.FormatBoxType(header.Type)}'";
             return new NodeParseResult(
                 title,
                 node.Range,
@@ -215,17 +218,17 @@ internal static class PngJumbf
             return;
         }
 
-        var typeText = PngFormatting.FormatJumbfTypeUuid(uuid);
+        var typeText = JumbfFormatting.FormatTypeUuid(uuid);
         fields.Raw("Type", typeText, new SourceRange(dataRange.Offset, 16));
-        fields.Derived("<TypeName>", PngFormatting.DescribeJumbfTypeUuid(uuid), new SourceRange(dataRange.Offset, 16));
+        fields.Derived("<TypeName>", JumbfFormatting.DescribeTypeUuid(uuid), new SourceRange(dataRange.Offset, 16));
 
-        var reader = new PngChunkDataReader(context.Source, dataRange.Offset + 16, dataRange.Length - 16);
+        var reader = new BigEndianReader(context.Source, dataRange.Offset + 16, dataRange.Length - 16);
         if (!reader.TryByte(out var toggles))
         {
             return;
         }
 
-        fields.Raw("Toggles", PngFormatting.FormatJumbfToggles(toggles), reader.LastRange);
+        fields.Raw("Toggles", JumbfFormatting.FormatToggles(toggles), reader.LastRange);
 
         if ((toggles & 0x02) != 0)
         {
@@ -264,7 +267,7 @@ internal static class PngJumbf
         }
     }
 
-    private static void ReadLabel(ParseContext context, FieldList fields, PngChunkDataReader reader)
+    private static void ReadLabel(ParseContext context, FieldList fields, BigEndianReader reader)
     {
         // The label is NUL-terminated UTF-8 and may not contain control characters.
         if (!reader.TryReadNullTerminated(
@@ -283,15 +286,15 @@ internal static class PngJumbf
             return;
         }
 
-        if (!PngFormatting.IsValidUtf8(bytes))
+        if (!Utf8.IsValid(bytes))
         {
             fields.Warning(DiagnosticCodes.InvalidEncoding, "The JUMBF label is not valid UTF-8.", range);
         }
 
-        fields.Raw("Label", PngFormatting.FormatText(bytes, Encoding.UTF8) + "\\0", range);
+        fields.Raw("Label", TextDecoding.Display(bytes, Encoding.UTF8) + "\\0", range);
     }
 
-    private static void ParsePrivateField(ParseContext context, FieldList fields, PngChunkDataReader reader)
+    private static void ParsePrivateField(ParseContext context, FieldList fields, BigEndianReader reader)
     {
         // The private field is one complete box; C2PA uses it for the optional c2sh salt.
         var privateStart = reader.Position;
@@ -306,7 +309,7 @@ internal static class PngJumbf
         var privateRange = new SourceRange(header.Offset, header.End - header.Offset);
         fields.Raw(
             "Private",
-            $"{PngFormatting.FormatChunkType(header.Type)} ({header.Length} byte(s))",
+            $"{JumbfFormatting.FormatBoxType(header.Type)} ({header.Length} byte(s))",
             privateRange);
 
         if (!header.IsValidLength || !header.IsComplete)
@@ -329,7 +332,7 @@ internal static class PngJumbf
                 new SourceRange(header.DataOffset, header.End - header.DataOffset));
         }
 
-        reader.SkipCore(header.End - reader.Position);
+        reader.Skip(header.End - reader.Position);
     }
 
     private static void ParseCbor(ParseContext context, FieldList fields, SourceRange dataRange)
@@ -358,7 +361,7 @@ internal static class PngJumbf
                 dataRange);
         }
 
-        if (!PngCbor.LooksLikeCbor(bytes))
+        if (!CborSummary.LooksLikeCbor(bytes))
         {
             fields.Derived("<PayloadLength>", dataRange.Length, dataRange);
             fields.Warning(DiagnosticCodes.InvalidEncoding, "The CBOR payload does not start with a valid data item.", dataRange);
@@ -368,7 +371,7 @@ internal static class PngJumbf
         // No private record cap: every scalar in the CBOR payload becomes a derived field. The walk is
         // data-driven and cancellable, so the payload size alone bounds the work.
         var summary = new List<Field>();
-        var ok = PngCbor.TrySummarize(
+        var ok = CborSummary.TrySummarize(
             bytes,
             (key, value) =>
             {
@@ -410,13 +413,13 @@ internal static class PngJumbf
             return;
         }
 
-        var reader = new PngChunkDataReader(context.Source, dataRange.Offset, dataRange.Length);
+        var reader = new BigEndianReader(context.Source, dataRange.Offset, dataRange.Length);
         if (!reader.TryByte(out var flags))
         {
             return;
         }
 
-        fields.Raw("Control", PngFormatting.FormatEmbeddedFileControl(flags), reader.LastRange);
+        fields.Raw("Control", JumbfFormatting.FormatEmbeddedFileControl(flags), reader.LastRange);
 
         if (!reader.TryReadNullTerminated(
                 context.Limits.MaxStringBytes,
@@ -434,7 +437,7 @@ internal static class PngJumbf
             return;
         }
 
-        fields.Raw("Media Type", PngFormatting.FormatText(mediaType, Encoding.UTF8) + "\\0", mediaRange);
+        fields.Raw("Media Type", TextDecoding.Display(mediaType, Encoding.UTF8) + "\\0", mediaRange);
 
         // The optional file name is present only when the control byte says so.
         if ((flags & 0x01) != 0 && reader.Remaining > 0)
@@ -445,7 +448,7 @@ internal static class PngJumbf
                     out var nameRange,
                     out var nameExceeded))
             {
-                fields.Raw("File Name", PngFormatting.FormatText(fileName, Encoding.UTF8) + "\\0", nameRange);
+                fields.Raw("File Name", TextDecoding.Display(fileName, Encoding.UTF8) + "\\0", nameRange);
             }
             else
             {
@@ -494,11 +497,17 @@ internal static class PngJumbf
         _ => "UnknownJumbfBox",
     };
 
+    /// <summary>
+    /// Frames the box stream in <c>[start, end)</c>. When <paramref name="incompleteIsContinuation"/>
+    /// is set, a box that continues past <paramref name="end"/> is not reported as an error: the
+    /// carrier (a JPEG XT packet) tells us the remainder follows in later packets.
+    /// </summary>
     public static ImmutableArray<FormatNode> BuildBoxes(
         ParseContext context,
         long start,
         long end,
-        string formatId)
+        string formatId,
+        bool incompleteIsContinuation = false)
     {
         ArgumentNullException.ThrowIfNull(context);
         var builder = ImmutableArray.CreateBuilder<FormatNode>();
@@ -540,7 +549,7 @@ internal static class PngJumbf
                 continue;
             }
 
-            if (!header.IsComplete)
+            if (!header.IsComplete && !incompleteIsContinuation)
             {
                 context.Diagnostics.Warning(
                     DiagnosticCodes.TruncatedPayload,
@@ -557,7 +566,7 @@ internal static class PngJumbf
                 kind = NodeKind.Container;
                 if (header.DataOffset < header.End)
                 {
-                    children = BuildBoxes(context, header.DataOffset, header.End, formatId);
+                    children = BuildBoxes(context, header.DataOffset, header.End, formatId, incompleteIsContinuation);
                 }
             }
             else if (!IsInterpreted(header.Type))

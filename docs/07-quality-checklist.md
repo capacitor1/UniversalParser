@@ -1,6 +1,6 @@
 # 07 — 质量检查与发布清单
 
-> 适用于 v1.2.1。剩余限制见 `01-open-issues.md`，格式细节见 `08-format-notes.md`。
+> 适用于 v1.3.0。剩余限制见 `01-open-issues.md`，格式细节见 `08-format-notes.md`。
 
 ---
 
@@ -63,7 +63,7 @@
 | ASF | 稳定 | GUID object 树、GUID `{}`、Data Packets 单一 `Unparsed` |
 | FBX | 稳定 | 32/64 位 record、全部类型、deflate 不解压、footer framing |
 | PNG | 稳定 | chunk/CRC、文本、APNG、`cICP`/`mDCV`/`cLLI`、颜色语义、`iCCP`、`caBX` JUMBF/C2PA |
-| JPEG | 稳定 | Identifier 分派；Exif/XMP/8BIM/单段 ICC；其它 APP `Unparsed` |
+| JPEG | 稳定 | Identifier 分派；Exif/XMP/8BIM/单段 ICC/MPF/JPEG XT-JUMBF；多流 `Image[n]`；其它 APP `Unparsed` |
 | ISOBMFF | 稳定 | 32/64 位 size、`size == 0`、`uuid`、sample entry、分片、HEIF |
 | MIDI | 稳定 | MThd/MTrk、逐事件、running status、SysEx、meta |
 | PSD/PSB | **不稳定** | 5 个顶层 section；共享 8BIM；layer/channel；像素不解码 |
@@ -94,7 +94,7 @@
 ## 6. 发布
 
 - [x] `dotnet build UniversalParser.sln`：0 warning / 0 error
-- [x] `dotnet test UniversalParser.sln`：6 passed（v1.2.1 测试集）
+- [x] `dotnet test UniversalParser.sln`：17 passed（`chpl` 6 + JPEG 容器 11）
 - [x] `AnalysisLevel=latest-all` 下 0 warning；仅对契约/框架所有权的规则做有理由抑制
 - [x] App 启用 `RollForward=LatestMajor`
 - [x] `dotnet format --verify-no-changes`

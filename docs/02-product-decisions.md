@@ -1,6 +1,6 @@
 # 02 — 产品决策记录
 
-> 适用于 v1.2.1。当前生效规则在本文件；D-001 ~ D-054 的完整理由、实现含义、
+> 适用于 v1.3.0。当前生效规则在本文件；D-001 ~ D-055 的完整理由、实现含义、
 > 验收标准与历史背景见 `archive/02-product-decisions-full.md`。
 > 两者冲突时，以本文件的当前规则为准；需要恢复历史细节时再查 archive。
 
@@ -64,6 +64,7 @@
 | D-052 | 关闭主窗口直接以退出码 0 终止进程，不做控件逐节点销毁 | 生效 |
 | D-053 | 新增 HTML / XML / SVG 纯文本标记解析 | 生效 |
 | D-054 | ISOBMFF 新增 Nero 章节列表 `chpl` 解析 | 生效 |
+| D-055 | JPEG 多流容器、`JP`/`MPF` APPn 标识符与共享 JUMBF 解析 | 生效 |
 
 ---
 
@@ -164,7 +165,17 @@
   `start_time`(100 ns)+`title_length`+`title`；标题无编码标识，按严格 UTF-8 → Windows-1252
   → hex 预测（D-054）。
 - JPEG APP0–APP15 按 payload 开头的 Identifier 分派，不按 APP 序号猜测；注册 Exif、ICC、
-  XMP、Photoshop 8BIM、Adobe；其余保持 `Unparsed`（D-023、D-036）。
+  MPF、XMP、Photoshop 8BIM、Adobe 与 `JP`（JPEG XT / JUMBF）；其余保持 `Unparsed`
+  （D-023、D-036、D-055）。`JP` 除标识符外还要求 packet 里能读出 `jumb` box 头，避免两个
+  字母就把任意 payload 认成 JPEG XT。
+- JPEG 多流容器：文件由多个完整 JPEG 流首尾相连时（MPF 的 individual image list、附加预览等），
+  根节点下每个流是 `Image[n]` 容器，不再把后续流报成 `<trailing data>`；单流文件保持原有扁平
+  marker 列表。EOI 之后只有真正出现 `SOI` 才继续切流，其余仍是 `<trailing data>`（D-055）。
+- MPF：`MPF\0` 后的 4 字节 `MP Endian`、首个 IFD 偏移、`MPFVersion`/`NumberOfImages`/`MPEntry`
+  原始字段；每个 16 字节 MP Entry 给出 attribute/size/offset/依赖图号，并按 `MP Endian`
+  相对地址派生 `<MPEntry[n].AbsoluteImageOffset>`；不在段外跟随任何 image 偏移（D-055）。
+- JUMBF：`jumb`/`jumd`/`cbor`/`json`/`bfdb`/`bidb`/`c2sh` 的 framing 与字段解析由
+  `Formats/Embedded/JumbfParser` 共享，PNG `caBX` 与 JPEG `JP` 走同一实现（D-055）。
 - FBX footer 仅当尾部签名、零填充与范围符合已确认 framing 时拆成
   `Footer ID`/`padding`/`version`/`trailer`；否则整块 `Unparsed`，不解密 id（D-029）。
 - MIDI：`MThd` + 每个 `MTrk`；track 内每个事件是独立子节点，支持 running status、SysEx
@@ -242,3 +253,25 @@
 ## 5. 待定事项
 
 当前没有待用户确认的设计问题。新增能力必须先有明确任务，并先改本文件再改代码。
+
+### D-055 完整说明（v1.3.0）
+
+**背景**：Pixel 10 Pro XL 的 `PXL_20261227_021736256.RAW-01.COVER.jpg` 是 4 个完整 JPEG 流
+首尾相连（MPF 的 individual image list），同时带 `MPF`（APP2）、`JP`（APP11，JUMBF/C2PA 清单）、
+多段 XMP。旧版把第 2–4 个流全部当成 trailing data，`JP` 与 `MPF` 只显示 `<UnparsedLength>`。
+
+**规则**：
+
+1. 多流容器：根下每个流为 `Image[n]` `Container`，范围 `[SOI, EOI]`；子节点是该流的
+   marker/SCAN。流之间的字节必须紧跟 `SOI`（允许前置 0xFF fill），否则仍是
+   `<trailing data>`。单流文件保持原扁平结构，`jpeg-root` stable id 不变；多流为
+   `jpeg-root:grouped`。
+2. `JP` 标识符：payload 以 `JP` + `En`(u16) + `Z`(u32) 开头，其后必须是可读的 `jumb` box 头。
+   `Z == 1` 的包把该包内 box 序列建成子节点（`Container`）；`Z > 1` 的续包保持 `Leaf`，
+   只解析 framing 并把片段记为 `<UnparsedLength>`；跨 marker segment 不拼接。
+3. `MPF` 标识符：`MPF\0` 后按 CIPA DC-007 解析 MP Endian/首个 IFD 偏移/`MPFVersion`/
+   `NumberOfImages`/`MPEntry`；每个 MP Entry 的 16 字节完整输出，`<AbsoluteImageOffset>` 是
+   相对 MP Endian 的派生值。MP Attribute IFD 不解释。
+4. 共享 JUMBF：`JumbfParser`/`JumbfFormatting`/`CborSummary` 移到 `Formats/Embedded`，
+   PNG `caBX` 与 JPEG `JP` 共用；CBOR/描述框/toggle 字段行为不变。
+5. 分派仍只看 Identifier 签名，不看 APP 序号；`JP` 与 `MPF` 可以出现在任意 APPn。

@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Collections.Frozen;
+using System.Collections.Immutable;
 using System.Text;
 using UniversalParser.Core.Binary;
 using UniversalParser.Core.Formats.Embedded;
@@ -11,42 +12,64 @@ namespace UniversalParser.Core.Formats.Jpeg;
 /// <summary>
 /// APP marker numbers describe the envelope, not its contents. Register a handler here when an
 /// embedded format is supported; a recognised signature without a handler keeps its body unparsed.
+/// Every identifier is dispatched by its signature bytes, never by the APP number, so an Exif, JUMBF
+/// or MPF body is recognised in whichever APPn segment carries it.
 /// </summary>
 internal static class JpegApplicationDispatcher
 {
     private static readonly FrozenDictionary<string, ApplicationFormat> Formats = new ApplicationFormat[]
     {
-        new("Exif", "Exif metadata", ParseExif),
-        new("ICC_PROFILE", "ICC profile", ParseIccProfile),
-        new("Photoshop 3.0", "Photoshop image resources (8BIM)", ParsePhotoshop),
+        new("Exif", "Exif metadata", (context, _, fields, data, _) => ParseExif(context, fields, data)),
+        new("ICC_PROFILE", "ICC profile", (context, _, fields, data, _) => JpegIccProfile.Parse(context, fields, data)),
+        new("MPF", "Multi-Picture Format (CIPA DC-007)", (context, _, fields, data, _) => JpegMultiPicture.Parse(context, fields, data)),
+        new("Photoshop 3.0", "Photoshop image resources (8BIM)", (context, _, fields, data, _) => PhotoshopImageResources.ParseList(context, fields, data)),
         new("Adobe", "Adobe application data", NullTerminated: false),
-        new("http://ns.adobe.com/xap/1.0/", "Adobe XMP document", (context, fields, data) => XmpText.Parse(context, fields, data)),
+        new(
+            "JP",
+            "JPEG XT box / JUMBF superbox (ISO/IEC 18477-3, 19566-5)",
+            (context, node, fields, data, payload) => JpegJumbf.Parse(context, node!, fields, data, payload),
+            NullTerminated: false,
+            JpegJumbf.ResolvePacket),
+        new("http://ns.adobe.com/xap/1.0/", "Adobe XMP document", (context, _, fields, data, _) => XmpText.Parse(context, fields, data)),
         new("JFIF", "JPEG File Interchange Format"),
         new("JFXX", "JFIF extension"),
     }.ToFrozenDictionary(static format => format.Identifier, StringComparer.Ordinal);
 
     private static readonly int LongestSignature = Formats.Values.Max(static format => format.Signature.Length);
 
-    public static bool HasParser(ParseContext context, SourceRange payload)
+    /// <summary>
+    /// Decides how a segment is represented in the tree. Only registered signatures are inspected
+    /// while building the tree; the full Identifier and embedded metadata are read lazily when the
+    /// user selects the node.
+    /// </summary>
+    public static ApplicationMatch Match(ParseContext context, SourceRange payload)
     {
+        ArgumentNullException.ThrowIfNull(context);
         context.ThrowIfCancellationRequested();
-        // Only inspect registered signatures while building the tree. The full Identifier and
-        // embedded metadata are read lazily when the user selects the node.
+        var limit = (int)Math.Min(Math.Min(LongestSignature, payload.Length), context.Limits.MaxStringBytes);
         Span<byte> prefix = stackalloc byte[LongestSignature];
-        var count = checked((int)Math.Min(payload.Length, Math.Min(LongestSignature, context.Limits.MaxStringBytes)));
-        var read = SourceRead.ReadAtMost(context.Source, payload.Offset, prefix[..count]);
+        var read = SourceRead.ReadAtMost(context.Source, payload.Offset, prefix[..limit]);
         foreach (var format in Formats.Values)
         {
-            if (format.Handler is not null && prefix[..read].StartsWith(format.Signature))
+            if (format.Handler is null || !prefix[..read].StartsWith(format.Signature))
             {
-                return true;
+                continue;
             }
+
+            // Payloads with their own framing (JPEG XT) decide between leaf and container in one
+            // pass; a recognisable "JP" payload that is not a superbox still becomes a leaf.
+            if (format.Resolve is { } resolve)
+            {
+                return resolve(context, payload);
+            }
+
+            return new ApplicationMatch(ApplicationFormatKind.Leaf, null);
         }
 
-        return false;
+        return new ApplicationMatch(ApplicationFormatKind.None, null);
     }
 
-    public static void Parse(ParseContext context, FieldList fields, SourceRange payload)
+    public static void Parse(ParseContext context, FormatNode node, FieldList fields, SourceRange payload)
     {
         var identifier = ReadIdentifier(context, payload);
         if (identifier.Range.Length > 0)
@@ -71,12 +94,13 @@ internal static class JpegApplicationDispatcher
         }
 
         var body = SourceRange.FromBounds(identifier.Range.End, payload.End);
-        if (Formats.TryGetValue(identifier.Value, out var format))
+        if (Formats.TryGetValue(identifier.Value, out var format)
+            && (format.Resolve is not { } resolve || resolve(context, payload).Kind != ApplicationFormatKind.None))
         {
             fields.Derived("<ApplicationFormat>", format.Description, identifier.Range);
             if (format.Handler is { } handler)
             {
-                handler(context, fields, new BigEndianReader(context.Source, body.Offset, body.Length));
+                handler(context, node, fields, new BigEndianReader(context.Source, body.Offset, body.Length), payload);
                 return;
             }
         }
@@ -104,9 +128,13 @@ internal static class JpegApplicationDispatcher
             {
                 foreach (var format in Formats.Values)
                 {
-                    // Adobe TN 5116: "Adobe" is five bytes, followed immediately by a uint16
-                    // version. Its usual leading zero is not a string terminator.
-                    if (!format.NullTerminated && buffer[..read].StartsWith(format.Signature))
+                    // Fixed-width signatures: "Adobe" (TN 5116) is followed by a uint16 version, and
+                    // "JP" is followed by the JPEG XT packet header. Their leading zero bytes are data,
+                    // not string terminators. A short signature is accepted only when its own framing
+                    // agrees, so data that merely starts with those two letters keeps its real bytes.
+                    if (!format.NullTerminated
+                        && buffer[..read].StartsWith(format.Signature)
+                        && (format.Resolve is not { } resolve || resolve(context, payload).Kind != ApplicationFormatKind.None))
                     {
                         return new IdentifierRead(
                             format.Identifier, new SourceRange(payload.Offset, format.Signature.Length), true, false);
@@ -164,23 +192,44 @@ internal static class JpegApplicationDispatcher
             context.CancellationToken);
     }
 
-    private static void ParsePhotoshop(ParseContext context, FieldList fields, BigEndianReader data) =>
-        PhotoshopImageResources.ParseList(context, fields, data);
-
-    private static void ParseIccProfile(ParseContext context, FieldList fields, BigEndianReader data) =>
-        JpegIccProfile.Parse(context, fields, data);
-
     private static void KeepUnparsed(FieldList fields, SourceRange range) =>
         fields.Derived("<UnparsedLength>", range.Length, range);
 
     private sealed record ApplicationFormat(
         string Identifier,
         string Description,
-        Action<ParseContext, FieldList, BigEndianReader>? Handler = null,
-        bool NullTerminated = true)
+        ApplicationHandler? Handler = null,
+        bool NullTerminated = true,
+        Func<ParseContext, SourceRange, ApplicationMatch>? Resolve = null)
     {
         public byte[] Signature { get; } = Encoding.ASCII.GetBytes(Identifier + (NullTerminated ? "\0" : string.Empty));
     }
 
+    private delegate void ApplicationHandler(
+        ParseContext context,
+        FormatNode? node,
+        FieldList fields,
+        BigEndianReader data,
+        SourceRange payload);
+
     private readonly record struct IdentifierRead(string Value, SourceRange Range, bool Complete, bool LimitReached);
 }
+
+/// <summary>How one APPn payload is represented in the marker tree.</summary>
+internal enum ApplicationFormatKind
+{
+    /// <summary>No registered identifier; the segment stays <see cref="NodeKind.Unparsed"/>.</summary>
+    None,
+
+    /// <summary>Registered identifier parsed as fields on a leaf node.</summary>
+    Leaf,
+
+    /// <summary>Registered identifier whose payload is a box stream shown as child nodes.</summary>
+    Container,
+}
+
+/// <summary>Result of inspecting one APPn payload, with the child nodes for container payloads.</summary>
+internal readonly record struct ApplicationMatch(ApplicationFormatKind Kind, ApplicationBoxStream? Boxes);
+
+/// <summary>Child nodes for an APPn payload shown as a container, plus their source range.</summary>
+internal sealed record ApplicationBoxStream(SourceRange Range, ImmutableArray<FormatNode> Children);

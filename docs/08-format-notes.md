@@ -2,7 +2,7 @@
 
 > 记录当前实现依赖的规范来源、命名、范围语义与已知坑。
 > 完整历史细节（含已删除样本与实现文件列表）见 `archive/08-format-notes-full.md`。
-> 通用字段/节点规则见 `03-style-guide.md`。
+> 通用字段/节点规则见 `03-style-guide.md`。适用于 v1.3.0。
 
 ---
 
@@ -316,12 +316,19 @@ IEND 后字节 → `<trailing data>` + `TRAILING_DATA`。
 ## 9. JPEG
 
 **规范**：ITU-T T.81；JFIF 1.02；Exif CIPA DC-008；Adobe Photoshop File Formats Specification
-（2019-11）§Image Resources；XMP 只作文本读取。
+（2019-11）§Image Resources；XMP 只作文本读取；JPEG XT box file format ISO/IEC 18477-3；
+JUMBF ISO/IEC 19566-5；Multi-Picture Format CIPA DC-007。
 
 **范围**：SOI `FFD8`、EOI `FFD9`；marker `FFxx`，`FF` fill bytes 可在 marker 前；
 带长度 segment = `FFxx` + `Length`(2 BE，含自身) + payload；节点长度 `2 + Length`。
 `SCAN` 只表示 SOS header 后的熵编码数据，不含下一个 marker；`FF00` stuffing 与
 `FFD0`–`FFD7` restart marker 属于 scan；EOI 后 trailing 显式表示。
+
+**多流容器（D-055）**：一个文件可以包含多个完整 JPEG 流首尾相接（MPF individual image list、
+附加预览）。文档解析在 EOI 之后探测下一个 marker：若干 `FF` fill + `D8`（SOI）才算新流，
+否则剩余字节是 `<trailing data>`。多流时根下为 `Image[n]` 容器，每个流保留自己的
+marker/SCAN；单流时维持原扁平结构与 `jpeg-root`。真实样本 `PXL_20261227_021736256` 有 4 个流：
+`0..1726448`、`1726448..1747649`、`1747649..1822373`、`1822373..1842862`。
 
 **scan 算法**：从 SOS payload 末尾开始；普通字节继续；遇 `FF`：连续 `FF` 继续找 code；
 `00` 为 stuffed byte；`D0`–`D7` 为 restart；其他 code 是下一个顶层 marker，scan 结束。
@@ -332,18 +339,29 @@ Component[n].Component identifier/...`）；组合字节保留原始字段，再
 APP0–APP15 统一输出 `Identifier` 与 `<ApplicationFormat>`；树显示 mnemonic
 （`SOI`/`APP0`），标题用 `StartOfImage '\xFF\xD8'`，不重复 `Marker`。
 
-**APP Identifier 分派（D-023）**：
+**APP Identifier 分派（D-023、D-055）**：
 
 | Identifier | 内容 |
 |---|---|
 | `Exif` | TIFF/Exif 完整解析（跳过 `Exif\0\0`） |
 | `ICC_PROFILE` | 单段 ICC profile；`marker count > 1` 不拼接 |
+| `MPF` | CIPA DC-007 MP Index IFD + MP Entry 表 |
 | `Photoshop 3.0` | 8BIM image resources（与 PSD 共用） |
 | `Adobe` | 固定 5 字节签名 + u16 version + flags（未解析） |
+| `JP` | JPEG XT packet framing + JUMBF 超盒（`Z == 1` 建子节点） |
 | `http://ns.adobe.com/xap/1.0/` | XMP 原文文本，不解析 XML |
 | `JFIF` / `JFXX` | JFIF header/extension（未解析） |
 
-- 识别只依赖 Identifier，不依赖 APP 序号；`Exif` 可出现在任意 APPn。
+- 识别只依赖 Identifier，不依赖 APP 序号：`Exif`/`MPF`/`JP` 可出现在任意 APPn。
+- `JP` 是两字节标识符，额外要求 packet 内能读出合法 `jumb` box 头（`LBox >= 8`、
+  `TBox == "jumb"`），否则不认领；否则任意以字母 `JP` 开头的私有数据都会被误判。
+- `JP` packet：`JP`(2) + `En`(u16) + `Z`(u32)，随后每个 packet 重复完整 box 头
+  （`LBox`/`TBox`/可选 `XLBox`）。跨 segment 不拼接：`Z == 1` 的包执行 `JumbfParser.BuildBoxes`
+  并把 box 建成子节点；`Z > 1` 的续包只显示 `En`/`Z`/`LBox`/`TBox` 与 `<UnparsedLength>`。
+- `MPF`：标识符后是 MP header（4 字节 `MP Endian`，即 `II*\0`/`MM\0*` + 首个 IFD 偏移），
+  IFD 条目按 TIFF 12 字节格式；`0xB000` MPFVersion、`0xB001` NumberOfImages、`0xB002`
+  MP Entry（每图 16 字节）。MP Entry offset 相对 MP Endian，第一个图的 offset 规定为 0；
+  `<MPEntry[n].AbsoluteImageOffset>` 是派生绝对偏移，不跨段跟随。
 - ICC：Identifier 后是 `Marker sequence number`/`Number of markers` 两个 u8；
   仅 `count == 1` 时交 `IccProfileParser`；编号 0 或超总数报 `INVALID_ENCODING`。
 - XMP：字段 `Text`（完整原文，保留 BOM/换行/空白）+ `<PacketByteLength>`；
@@ -358,7 +376,10 @@ APP0–APP15 统一输出 `Identifier` 与 `<ApplicationFormat>`；树显示 mne
 - `Adobe` 后两字节 version 不得被当作 NUL 终止符。
 
 **已知坑**：segment 长度必须校验；`APP1` 不一定是 Exif；`FF` fill bytes 可在 marker 前；
-未知/未启用 APP 不产生诊断，整段 `Unparsed`。
+未知/未启用 APP 不产生诊断，整段 `Unparsed`。多流探测只在 EOI 之后看 `SOI`，不能把任意
+`FF D8`（例如压缩数据内部）当成新流；MPF 的 offset 是相对 MP Endian，不是文件绝对偏移；
+`MPEntry` 的 `count` 是**字节数**（16 × 图像数），不是图像数。
+
 
 ---
 
@@ -1008,7 +1029,7 @@ ui08/dtim/meas/view/chrm` 解析为字段；LUT 类只解析通道数、矩阵�
 | ASF | 稳定 | Data Packets 不切分；Index Blocks 未展开 |
 | FBX | 稳定 | 32/64 位记录；deflate 数组只记长度；footer framing 可选展开 |
 | PNG | 稳定 | CRC 按需（含 IDAT/fdAT）；`eXIf`、`iCCP`、`cICP`、`mDCV`/`cLLI`；`caBX` JUMBF/C2PA |
-| JPEG | 稳定 | APPn 按 Identifier；Exif/XMP/8BIM/单段 ICC |
+| JPEG | 稳定 | APPn 按 Identifier；Exif/XMP/8BIM/单段 ICC/MPF/JPEG XT-JUMBF；多流容器 |
 | ISOBMFF | 稳定 | 最大；ASC/SPS/PPS/FLAC/fdel/alis 已补全 |
 | MIDI | 稳定 | `MThd`/`MTrk`、逐事件、running status/SysEx/meta |
 | PSD/PSB | **不稳定** | 私有 descriptor/adjustment/layer effect 可能只显示原始范围 |

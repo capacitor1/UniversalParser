@@ -9,9 +9,16 @@ namespace UniversalParser.Core.Formats.Jpeg;
 
 /// <summary>
 /// Builds the JPEG marker tree from marker headers only. Entropy-coded scan data becomes one
-/// explicit SCAN range per SOS segment; it is never decoded. Truncated segments and bytes after
-/// EOI stay visible as explicit nodes.
+/// explicit SCAN range per SOS segment; it is never decoded. Truncated segments and bytes after the
+/// final EOI stay visible as explicit nodes.
 /// </summary>
+/// <remarks>
+/// Some cameras store several complete JPEG streams back to back in one file (an MPF individual
+/// image list, a JPEG with appended previews). Each stream starts with its own SOI after the previous
+/// EOI, so the root becomes a container whose children are one <c>Image[n]</c> stream each instead of
+/// reporting the rest of the file as trailing data. A file with a single stream keeps the flat marker
+/// list it always had.
+/// </remarks>
 internal sealed class JpegDocumentParser : IDisposable
 {
     private const int ScanBufferSize = 64 * 1024;
@@ -37,10 +44,57 @@ internal sealed class JpegDocumentParser : IDisposable
     public FormatNode Parse()
     {
         var fileRange = new SourceRange(0, _source.Length);
-        var children = ImmutableArray.CreateBuilder<FormatNode>();
+        var streams = new List<JpegStream>();
         var position = 0L;
+
+        while (position < _source.Length)
+        {
+            _context.ThrowIfCancellationRequested();
+            var stream = ParseStream(position);
+            streams.Add(stream);
+            if (!stream.EndsAtEoi || stream.End <= position)
+            {
+                // An unreadable or truncated stream consumes the rest of the file; there is nothing
+                // left that could start another SOI.
+                break;
+            }
+
+            position = stream.End;
+        }
+
+        return streams.Count switch
+        {
+            0 => CreateRoot(fileRange, ImmutableArray<FormatNode>.Empty, isGrouped: false),
+            1 => CreateRoot(fileRange, streams[0].Children, isGrouped: false),
+            _ => CreateGroupedRoot(fileRange, streams),
+        };
+    }
+
+    private static FormatNode CreateGroupedRoot(SourceRange fileRange, List<JpegStream> streams)
+    {
+        var children = ImmutableArray.CreateBuilder<FormatNode>(streams.Count);
+        for (var index = 0; index < streams.Count; index++)
+        {
+            var stream = streams[index];
+            children.Add(new FormatNode(
+                string.Create(CultureInfo.InvariantCulture, $"Image[{index}]"),
+                NodeKind.Container,
+                SourceRange.FromBounds(stream.Start, stream.End),
+                children: stream.Children,
+                formatId: JpegParser.IdValue,
+                stableId: string.Create(CultureInfo.InvariantCulture, $"jpeg:image:{stream.Start}")));
+        }
+
+        return CreateRoot(fileRange, children.ToImmutable(), isGrouped: true);
+    }
+
+    private JpegStream ParseStream(long start)
+    {
+        var children = ImmutableArray.CreateBuilder<FormatNode>();
+        var position = start;
         var seenSoi = false;
         var seenEoi = false;
+        var endsAtEoi = false;
 
         while (position < _source.Length)
         {
@@ -74,10 +128,17 @@ internal sealed class JpegDocumentParser : IDisposable
                     new SourceRange(marker.Start, marker.End - marker.Start));
             }
 
-            var parsed = JpegConstants.IsApplication(marker.Code)
-                ? JpegApplicationDispatcher.HasParser(_context, new SourceRange(marker.PayloadOffset, marker.PayloadLength))
-                : JpegConstants.IsKnown(marker.Code);
-            var kind = parsed ? NodeKind.Leaf : NodeKind.Unparsed;
+            var application = JpegConstants.IsApplication(marker.Code)
+                ? JpegApplicationDispatcher.Match(_context, new SourceRange(marker.PayloadOffset, marker.PayloadLength))
+                : default;
+            var kind = JpegConstants.IsApplication(marker.Code)
+                ? application.Kind switch
+                {
+                    ApplicationFormatKind.Leaf => NodeKind.Leaf,
+                    ApplicationFormatKind.Container => NodeKind.Container,
+                    _ => NodeKind.Unparsed,
+                }
+                : JpegConstants.IsKnown(marker.Code) ? NodeKind.Leaf : NodeKind.Unparsed;
             AddNode(
                 children,
                 JpegConstants.GetName(marker.Code),
@@ -85,12 +146,14 @@ internal sealed class JpegDocumentParser : IDisposable
                 marker.Start,
                 marker.End,
                 "jpeg:marker",
-                marker.Start);
+                marker.Start,
+                application.Kind == ApplicationFormatKind.Container ? application.Boxes : null);
             position = marker.End;
 
             if (marker.Code == JpegConstants.Eoi)
             {
                 seenEoi = true;
+                endsAtEoi = true;
                 break;
             }
 
@@ -100,7 +163,7 @@ internal sealed class JpegDocumentParser : IDisposable
                 var scanEnd = FindScanEnd(scanStart);
                 if (scanEnd > scanStart)
                 {
-                    AddNode(children, "SCAN", NodeKind.Leaf, scanStart, scanEnd, "jpeg:scan", scanStart);
+                    AddNode(children, "SCAN", NodeKind.Leaf, scanStart, scanEnd, "jpeg:scan", scanStart, null);
                 }
 
                 position = scanEnd;
@@ -112,7 +175,7 @@ internal sealed class JpegDocumentParser : IDisposable
             _diagnostics.Warning(
                 DiagnosticCodes.InvalidSignature,
                 "The JPEG stream contains no SOI marker.",
-                fileRange);
+                new SourceRange(start, _source.Length - start));
         }
 
         if (!seenEoi)
@@ -125,16 +188,62 @@ internal sealed class JpegDocumentParser : IDisposable
 
         if (seenEoi && position < _source.Length)
         {
-            AddUnparsed(
-                children,
-                position,
-                _source.Length,
-                "<trailing data>",
-                DiagnosticCodes.TrailingData,
-                $"{_source.Length - position} byte(s) follow the EOI marker.");
+            // Bytes after this EOI: another JPEG stream starts here only when an SOI follows, which
+            // the root loop detects by parsing it; otherwise the range is real trailing data.
+            if (!StartsAnotherStream(position))
+            {
+                AddUnparsed(
+                    children,
+                    position,
+                    _source.Length,
+                    "<trailing data>",
+                    DiagnosticCodes.TrailingData,
+                    $"{_source.Length - position} byte(s) follow the EOI marker.");
+                position = _source.Length;
+            }
         }
 
-        return CreateRoot(fileRange, children.ToImmutable());
+        return new JpegStream(start, position, endsAtEoi, children.ToImmutable());
+    }
+
+    /// <summary>
+    /// True when a new JPEG stream begins at <paramref name="position"/>: a run of 0xFF fill bytes
+    /// followed by an SOI. Fill bytes before a marker are legal, so they are allowed here too;
+    /// anything else is trailing data, not a new image.
+    /// </summary>
+    private bool StartsAnotherStream(long position)
+    {
+        Span<byte> window = stackalloc byte[512];
+        var offset = position;
+        var sawFill = false;
+        while (offset < _source.Length)
+        {
+            var count = (int)Math.Min(window.Length, _source.Length - offset);
+            var read = SourceRead.ReadAtMost(_source, offset, window[..count]);
+            if (read == 0)
+            {
+                return false;
+            }
+
+            var span = window[..read];
+            var index = 0;
+            while (index < read && span[index] == JpegConstants.MarkerPrefix)
+            {
+                sawFill = true;
+                index++;
+            }
+
+            if (index == read)
+            {
+                // The whole window is fill bytes; keep looking in the next one.
+                offset += read;
+                continue;
+            }
+
+            return sawFill && span[index] == JpegConstants.Soi;
+        }
+
+        return false;
     }
 
     private void AddMarkerError(
@@ -241,7 +350,8 @@ internal sealed class JpegDocumentParser : IDisposable
         long start,
         long end,
         string stableIdPrefix,
-        long stableOffset)
+        long stableOffset,
+        ApplicationBoxStream? boxes)
     {
         if (start >= end)
         {
@@ -252,8 +362,10 @@ internal sealed class JpegDocumentParser : IDisposable
             name,
             kind,
             SourceRange.FromBounds(start, end),
-            formatId: JpegParser.IdValue,
-            stableId: string.Create(
+            boxes?.Range,
+            boxes?.Children,
+            JpegParser.IdValue,
+            string.Create(
                 CultureInfo.InvariantCulture,
                 $"{stableIdPrefix}:{stableOffset}")));
     }
@@ -278,7 +390,10 @@ internal sealed class JpegDocumentParser : IDisposable
         _diagnostics.Warning(code, message, SourceRange.FromBounds(start, end));
     }
 
-    private static FormatNode CreateRoot(SourceRange range, ImmutableArray<FormatNode> children) =>
+    private static FormatNode CreateRoot(
+        SourceRange range,
+        ImmutableArray<FormatNode> children,
+        bool isGrouped) =>
         new(
             "JPEG Image",
             NodeKind.Container,
@@ -286,5 +401,11 @@ internal sealed class JpegDocumentParser : IDisposable
             range,
             children,
             JpegParser.IdValue,
-            "jpeg-root");
+            isGrouped ? "jpeg-root:grouped" : "jpeg-root");
+
+    private readonly record struct JpegStream(
+        long Start,
+        long End,
+        bool EndsAtEoi,
+        ImmutableArray<FormatNode> Children);
 }

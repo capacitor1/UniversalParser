@@ -36,8 +36,9 @@ UniversalParser.Tests/   Core 与格式回归测试
   精确分配，不经过 `StringBuilder` 中间字符串。
 - 格式内的 `Dictionary` 查找表一次性初始化后一律为 `FrozenDictionary`；需要运行时增删的表只在
   初始化函数内使用普通 `Dictionary`，返回前冻结。
-- `Formats/Png/PngJumbf`：JUMBF（ISO/IEC 19566-5）box framing + 描述字段 + 内嵌文件头；
-  `Formats/Png/PngCbor`：通用 CBOR 结构摘要。两者只服务 PNG `caBX`，不进入 Core 公共 API。
+- `Formats/Embedded/JumbfParser` / `JumbfFormatting` / `CborSummary`：JUMBF（ISO/IEC 19566-5）
+  box framing + 描述字段 + 内嵌文件头 + 通用 CBOR 摘要。PNG `caBX` 与 JPEG `JP` 共用一个实现，
+  PNG 侧只保留 chunk 专属逻辑；不进入 Core 公共 API。
 
 ---
 

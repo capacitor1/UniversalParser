@@ -5,7 +5,7 @@ using System.Text.Unicode;
 using UniversalParser.Core.Binary;
 using UniversalParser.Core.Formatting;
 
-namespace UniversalParser.Core.Formats.Png;
+namespace UniversalParser.Core.Formats.Embedded;
 
 /// <summary>
 /// CBOR (RFC 8949) structure summary for JUMBF text assertions. The walker emits one short derived
@@ -17,7 +17,7 @@ namespace UniversalParser.Core.Formats.Png;
 /// prefixes for binary and text scalars are shortened, matching the hex preview convention used by
 /// every other format.
 /// </remarks>
-internal static class PngCbor
+internal static class CborSummary
 {
     private const int MaxBytesPreview = 32;
     private const int MaxTextPreview = 256;

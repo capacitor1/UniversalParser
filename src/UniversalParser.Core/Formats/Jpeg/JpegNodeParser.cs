@@ -19,14 +19,24 @@ internal static class JpegNodeParser
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(node);
 
-        if (node.StableId == "jpeg-root")
+        if (node.StableId == "jpeg-root" || node.StableId == "jpeg-root:grouped")
         {
             return ParseRoot(context, node);
+        }
+
+        if (node.StableId?.StartsWith("jpeg:image:", StringComparison.Ordinal) == true)
+        {
+            return ParseImage(context, node);
         }
 
         if (node.StableId?.StartsWith("jpeg:scan:", StringComparison.Ordinal) == true)
         {
             return ParseScan(node);
+        }
+
+        if (JumbfParser.TryGetOffset(node.StableId, out var jumbfOffset))
+        {
+            return JumbfParser.ParseNode(context, node, jumbfOffset);
         }
 
         if (TryGetMarkerOffset(node.StableId, out var offset))
@@ -41,6 +51,38 @@ internal static class JpegNodeParser
     {
         var fields = new FieldList(int.MaxValue);
         fields.Derived("<FileSize>", node.Range.Length, node.Range);
+        if (node.StableId == "jpeg-root:grouped")
+        {
+            fields.Derived(
+                "<ImageCount>",
+                node.Children.Count(static child => child.StableId?.StartsWith("jpeg:image:", StringComparison.Ordinal) == true),
+                node.Range);
+            fields.Derived(
+                "<MarkerCount>",
+                node.Children.Sum(static image => image.Children.Count(static child =>
+                    child.StableId?.StartsWith("jpeg:marker:", StringComparison.Ordinal) == true)),
+                node.Range);
+        }
+        else
+        {
+            fields.Derived(
+                "<MarkerCount>",
+                node.Children.Count(static child => child.StableId?.StartsWith("jpeg:marker:", StringComparison.Ordinal) == true),
+                node.Range);
+            fields.Derived(
+                "<ScanCount>",
+                node.Children.Count(static child => child.StableId?.StartsWith("jpeg:scan:", StringComparison.Ordinal) == true),
+                node.Range);
+        }
+
+        fields.Note("Synthetic document root; select a marker to inspect its fields.", node.Range);
+        _ = context;
+        return Result(node, fields);
+    }
+
+    private static NodeParseResult ParseImage(ParseContext context, FormatNode node)
+    {
+        var fields = context.CreateFieldList();
         fields.Derived(
             "<MarkerCount>",
             node.Children.Count(static child => child.StableId?.StartsWith("jpeg:marker:", StringComparison.Ordinal) == true),
@@ -49,9 +91,8 @@ internal static class JpegNodeParser
             "<ScanCount>",
             node.Children.Count(static child => child.StableId?.StartsWith("jpeg:scan:", StringComparison.Ordinal) == true),
             node.Range);
-        fields.Note("Synthetic document root; select a marker to inspect its fields.", node.Range);
-        _ = context;
-        return Result(node, fields);
+        fields.Derived("<StreamLength>", node.Range.Length, node.Range);
+        return Result(node, fields, $"{node.Name} '\\xFF\\xD8'");
     }
 
     private static NodeParseResult ParseScan(FormatNode node)
@@ -90,13 +131,14 @@ internal static class JpegNodeParser
         fields.Derived("<PayloadLength>", marker.PayloadLength, payloadRange);
 
         var data = new BigEndianReader(context.Source, marker.PayloadOffset, marker.PayloadLength);
-        ParsePayload(context, fields, data, marker.Code, payloadRange);
+        ParsePayload(context, node, fields, data, marker.Code, payloadRange);
 
         return Result(node, fields, title);
     }
 
     private static void ParsePayload(
         ParseContext context,
+        FormatNode node,
         FieldList fields,
         BigEndianReader data,
         byte code,
@@ -104,7 +146,7 @@ internal static class JpegNodeParser
     {
         if (JpegConstants.IsApplication(code))
         {
-            JpegApplicationDispatcher.Parse(context, fields, payloadRange);
+            JpegApplicationDispatcher.Parse(context, node, fields, payloadRange);
             return;
         }
 

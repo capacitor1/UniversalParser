@@ -27,10 +27,11 @@
 | v1.2.0 | 2026-12-21 | 新增 HTML / XML / SVG 标记解析（D-053）：标签即块、嵌套跟随标签、HTML 容错规则、注释与 CDATA 独立节点 |
 | 发布 | 2026-12-21 | v1.2.0 正式发布：源码提交 `8779241` 与 `v1.2.0` 标签已推送；GitHub Release 两个附件核对一致 |
 | v1.2.1 | 2026-12-23 | ISOBMFF 新增 Nero 章节列表 `chpl` 解析（D-054）；测试集按用户要求重置为仅保留本次 `chpl` 回归（6 passed） |
+| v1.3.0 | 2026-12-27 | JPEG 多流容器（`Image[n]`）、`JP`（JPEG XT/JUMBF）与 `MPF`（CIPA DC-007）APPn 分派（D-055）；JUMBF/CBOR 解析移到 `Formats/Embedded` 与 PNG `caBX` 共用；新增 11 个 JPEG 回归（17 passed） |
 
 Phase 6 起测试范围收缩为框架底层与部分格式回归；不再保留旧格式/GUI 测试。
 v1.2.1 起测试集按用户要求只保留当前任务相关用例。
-当前 `dotnet test` 为 **6 passed**。
+当前 `dotnet test` 为 **17 passed**（`chpl` 6 + JPEG 容器 11）。
 
 ---
 
@@ -45,7 +46,7 @@ v1.2.1 起测试集按用户要求只保留当前任务相关用例。
 | ASF | `asf` | `Advanced Systems Format` | object 语义名 | GUID object 树、Header/Data/Index、Properties/Content/Metadata/Codec/Padding；Data Packets 单一 `Unparsed` |
 | FBX | `fbx` | `Filmbox` | 节点名 | 二进制 header、32/64 位 record、全部标量/数组类型、footer 可验证 framing；deflate 数组不解压 |
 | PNG/APNG | `png` | `Portable Network Graphics` | 4CC | signature/chunk、`cICP`/`mDCV`/`cLLI`、PLTE/tRNS/bKGD 解释、CRC、文本/解压文本、`iCCP` 完整 ICC、APNG、`caBX` JUMBF/C2PA |
-| JPEG | `jpeg` | `JPEG Image` | mnemonic | marker/segment、APPn Identifier 分派、Exif、XMP 原文、8BIM、单段 ICC、DQT/DHT/DRI/SOF/SOS/COM/SCAN |
+| JPEG | `jpeg` | `JPEG Image` | mnemonic / `Image[n]` | marker/segment、APPn Identifier 分派、Exif、XMP 原文、8BIM、单段 ICC、MPF、JPEG XT/JUMBF、DQT/DHT/DRI/SOF/SOS/COM/SCAN、多流容器 |
 | MIDI | `midi` | `Musical Instrument Digital Interface` | `MThd`/`MTrk`/事件名 | MThd、MTrk、逐事件 `delta_time`/status/data、running status、SysEx、全部标准 meta event |
 | PSD/PSB | `psd` | `Adobe Photoshop Document` | section/record/block 名 | FileHeader、ColorModeData、ImageResources、LayerAndMaskInformation、ImageData；RLE/ZIP 像素不解码；**不稳定** |
 | Ogg | `ogg` | `Ogg Encapsulation Format` | `Page` | page header/lacing/CRC；Vorbis/Opus/Theora/Speex/FLAC/Skeleton header；packet 字段加 `Packet[n].` 前缀 |
@@ -69,7 +70,7 @@ v1.2.1 起测试集按用户要求只保留当前任务相关用例。
 | ID3v2 | RIFF `id3 ` | v2.2/2.3/2.4、扩展头/footer、常用帧、CHAP/CTOC |
 | ICC | PNG `iCCP`、JPEG APP2 单段、PSD 1039 | 128 字节 header、tag table、常见 tag type；LUT 只记结构 |
 | 8BIM | JPEG APP13、PSD ImageResources | 常用 image resource 字段；私有/复杂资源保留 framing |
-| JUMBF | PNG `caBX` | `jumb` box 树、`jumd` 描述字段、`cbor` 有界摘要、`bfdb`/`bidb` 内嵌文件头；不做 C2PA 签名/哈希校验 |
+| JUMBF | PNG `caBX`、JPEG `JP` | `jumb` box 树、`jumd` 描述字段、`cbor` 有界摘要、`bfdb`/`bidb` 内嵌文件头；不做 C2PA 签名/哈希校验 |
 
 ---
 

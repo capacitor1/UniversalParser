@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using UniversalParser.Core.Binary;
+using UniversalParser.Core.Formats.Embedded;
 using UniversalParser.Core.Model;
 using UniversalParser.Core.Parsing;
 
@@ -143,7 +144,7 @@ internal sealed class PngDocumentParser
             {
                 // The C2PA manifest store is a JUMBF box sequence; its boxes become child nodes.
                 var dataLength = Math.Min(header.Length, Math.Max(0, header.End - header.DataOffset - 4));
-                var boxes = PngJumbf.BuildBoxes(_context, header.DataOffset, header.DataOffset + dataLength, PngParser.IdValue);
+                var boxes = JumbfParser.BuildBoxes(_context, header.DataOffset, header.DataOffset + dataLength, PngParser.IdValue);
                 children.Add(new FormatNode(
                     name,
                     NodeKind.Container,
