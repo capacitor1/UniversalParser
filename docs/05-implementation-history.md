@@ -28,6 +28,7 @@
 | 发布 | 2026-12-21 | v1.2.0 正式发布：源码提交 `8779241` 与 `v1.2.0` 标签已推送；GitHub Release 两个附件核对一致 |
 | v1.2.1 | 2026-12-23 | ISOBMFF 新增 Nero 章节列表 `chpl` 解析（D-054）；测试集按用户要求重置为仅保留本次 `chpl` 回归（6 passed） |
 | v1.3.0 | 2026-12-27 | JPEG 多流容器（`Image[n]`）、`JP`（JPEG XT/JUMBF）与 `MPF`（CIPA DC-007）APPn 分派（D-055）；JUMBF/CBOR 解析移到 `Formats/Embedded` 与 PNG `caBX` 共用；新增 11 个 JPEG 回归（17 passed） |
+| 发布 | 2026-12-27 | v1.3.0 正式发布：源码提交 `ec25203` 与 `v1.3.0` 标签已推送；GitHub Release 两个附件核对一致 |
 
 Phase 6 起测试范围收缩为框架底层与部分格式回归；不再保留旧格式/GUI 测试。
 v1.2.1 起测试集按用户要求只保留当前任务相关用例。

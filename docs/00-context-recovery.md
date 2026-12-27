@@ -146,5 +146,5 @@ v1.3.0     JPEG 多流容器、`JP`/`MPF` APPn 分派、共享 JUMBF/CBOR（D-05
 | 2026-12-21 | v1.2.0 发布：源码提交 `8779241` 与 `v1.2.0` 标签已推送；GitHub Release 两个附件重新下载核对，大小与 SHA-256 与本地 `dist/` 一致 |
 | 2026-12-23 | v1.2.1：ISOBMFF 新增 Nero 章节列表 `chpl`（D-054）——version 0/1、1 字节 `chapter_count`、100 ns `start_time` + 1 字节 `title_length` + UTF-8 标题；真实样本（5.1 GB、26 章）字段与标题全部正确、零诊断；人工测试确认无误。按用户要求删除全部旧测试，只保留 `chpl` 回归（6 passed） |
 | 2026-12-23 | v1.2.1 发布：源码提交 `52e718b` 与 `v1.2.1` 标签已推送；GitHub Release 两个附件重新下载核对，大小与 SHA-256 与本地 `dist/` 一致 |
-| 2026-12-27 | v1.3.0：JPEG 新增多流容器（4 个首尾相连 JPEG 流 → `Image[n]`，单流保持扁平）、`JP`（JPEG XT `En`/`Z` + JUMBF，`Z == 1` 建 box 子树）与 `MPF`（CIPA DC-007 MP Index IFD + 16 字节 MP Entry）APPn 分派（D-055）；JUMBF/CBOR 解析移到 `Formats/Embedded`，PNG `caBX` 与 JPEG `JP` 共用。真实样本 `PXL_20261227_021736256.RAW-01.COVER.jpg`（1,842,862 字节、4 流、C2PA 清单 7 个描述框、MPF 2 图）72 节点零诊断；17 passed；未推送 GitHub |
-| 2026-12-27 | v1.3.0 本地发布：`dist/UniversalParser_1.3.0.exe`（1,727,135 bytes，SHA-256 `461069A1…908A0E`）+ limits 示例；启动、版本与格式验证通过；按用户要求未提交、未打标签、未推送（记录见 `archive/release-1.3.0.md`） |
+| 2026-12-27 | v1.3.0：JPEG 新增多流容器（4 个首尾相连 JPEG 流 → `Image[n]`，单流保持扁平）、`JP`（JPEG XT `En`/`Z` + JUMBF，`Z == 1` 建 box 子树）与 `MPF`（CIPA DC-007 MP Index IFD + 16 字节 MP Entry）APPn 分派（D-055）；JUMBF/CBOR 解析移到 `Formats/Embedded`，PNG `caBX` 与 JPEG `JP` 共用。真实样本 `PXL_20261227_021736256.RAW-01.COVER.jpg`（1,842,862 字节、4 流、C2PA 清单 7 个描述框、MPF 2 图）72 节点零诊断；17 passed |
+| 2026-12-27 | v1.3.0 发布：源码提交 `ec25203` 与 `v1.3.0` 标签已推送；GitHub Release 两个附件重新下载核对，大小与 SHA-256 与本地 `dist/` 一致（1,727,135 bytes，SHA-256 `461069A1…908A0E`） |

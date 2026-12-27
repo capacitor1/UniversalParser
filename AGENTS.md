@@ -6,9 +6,9 @@
 
 ## 1. 当前阶段
 
-**v1.3.0 本地更新：JPEG 多流容器、`JP`/`MPF` APPn 分派与共享 JUMBF（D-055）。**
-Phase 0–7 已完成；`dist/` 中保留 v1.3.0 产物。按用户要求本次**只在本地更新**：未提交、
-未打标签、未推送 GitHub；v1.2.1 仍是已发布的 GitHub Release。
+**v1.3.0 已发布：JPEG 多流容器、`JP`/`MPF` APPn 分派与共享 JUMBF（D-055）。**
+Phase 0–7 已完成，`dist/` 中保留 v1.3.0 发布物；源码提交 `ec25203` 与 `v1.3.0` 标签已推送，
+GitHub Release 已发布并确认为 latest，两个附件与本地 `dist/` 哈希一致。
 需要 .NET 10 Desktop Runtime（framework-dependent 单文件）。
 
 当前允许：
