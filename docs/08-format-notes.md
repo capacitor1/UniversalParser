@@ -2,7 +2,7 @@
 
 > 记录当前实现依赖的规范来源、命名、范围语义与已知坑。
 > 完整历史细节（含已删除样本与实现文件列表）见 `archive/08-format-notes-full.md`。
-> 通用字段/节点规则见 `03-style-guide.md`。适用于 v1.3.0。
+> 通用字段/节点规则见 `03-style-guide.md`。适用于 v1.4.0。
 
 ---
 
@@ -79,6 +79,13 @@ trep/gmhd`。容器前缀按规范跳过：`meta` 区分 ISO FullBox 与 Apple �
 - `alis` 的结束标记 `0xFFFF` 只有 2 字节，循环条件必须是“剩余 ≥ 2”。
 - 大 `mdat`/`idat`/`covr` 不能整块读；`stsd` 固定为叶子。
 - 表循环上限来自 `MaxDataLines`，超限产生 `LIMIT_RECORDS`。
+- 只有早期 box 才能决定探测：前 8 个 box 内没有命中就没有第二次机会，`mdat` 之后才出现的
+  `ftyp` 不会被看到。这是探测窗口的取舍，不是解析能力限制。
+
+**探测**：读前 8 个 box header（上限 512 KiB 窗口）。下列 4CC 出现在**最前面的结构 box**处即
+`Strong`：`ftyp`、`styp`、`sidx`、`ssix`、`prft`、`emsg`、`moov`、`moof`、`mvex`、`mfra`、
+`meta`、`mdat`；`free`/`skip`/`wide`/`pnot` 只用于跳过，自身不算命中。
+`ProbePriority = 700`（容器结构行走层）。`mdat`/`meta`/`sidx` 开头的合法文件因此也能识别。
 
 ---
 
@@ -595,7 +602,7 @@ start/end key）；嵌套 message 为 `Container`，payload 必须被子节点�
 
 **探测**：无 magic；固定 512 KiB 窗口内完整合法 wire 结构：≥2 字段且有文本/嵌套证据 →
 `Strong`；完整但证据弱，或窗口切断合法字段尾部 → `Weak`；否则 `NoMatch`。
-`ProbePriority = 90`，低于全部 magic 格式；非法结构落 Raw。
+`ProbePriority = 490`，位于最低层（无 magic 结构推断），低于全部 magic 格式；非法结构落 Raw。
 
 **诊断**：`INVALID_FIELD_NUMBER`（0 或 >29 位）、`INVALID_WIRE_TYPE`（6/7）、
 `INVALID_VINT`、`TRUNCATED_HEADER/PAYLOAD`、`SCHEMA_MISMATCH`（无 start 的 end-group）、
@@ -632,7 +639,8 @@ String = u16 长度 + UTF-8；List = u8 元素类型 + i32 元素数 + 无名称
 
 **探测**：无 magic；要求根 tag 为 Compound；512 KiB 窗口内完整覆盖文件 → `Strong`；
 窗口在 tag 中间结束或根后有 trailing → `Weak`；gzip/zlib 首字节、MCA 区域表、
-非 compound 根或非法结构 → `NoMatch`；`ProbePriority = 95`，压缩 NBT/MCA 落 Raw。
+非 compound 根或非法结构 → `NoMatch`；`ProbePriority = 500`（无 magic 结构推断层，比 Protobuf
+高 10 点，因为根必须是 `TAG_Compound` 且需完整覆盖文件），压缩 NBT/MCA 落 Raw。
 
 **诊断**：`INVALID_TAG_TYPE`、`INVALID_LENGTH`（负长度）、`TRUNCATED_HEADER/PAYLOAD`、
 `TRUNCATED_CHILD`、`INVALID_ENCODING`/`LIMIT_STRING`、`TRAILING_DATA`。
@@ -672,14 +680,23 @@ ID3v1/1.1、APEv2。
 MPEG-2 单声道 9、非单声道 17）；`VBRI` 固定在头部后 36 字节。只读取声明的
 `Frames`/`Bytes`/`Quality`，TOC 记为 `<TableOfContentsLength>`。
 
-**探测**：无强制 magic。有 `ID3` 标签时，跳过标签（含最多 4 KiB 零填充）后必须命中合法帧头；
-无标签时要求**两个**连续帧头，避免高熵数据误判。`ProbePriority = 115`。
+**探测**：无强制 magic。要求连续 **3** 个帧头，且 MPEG 版本/层/采样率一致（bitrate 可随 VBR
+变化）才算 `Strong`。结构合法的 `ID3v2` 前缀若后面没有一致帧链，则为 `Weak`（D-058）：标签本身
+是真实可解析的元数据，不能让整份文件落到 `Raw`；签名非法的 `ID3`（版本 0/0xFF、非 synchsafe
+长度、长度字段越界）仍是 `NoMatch`。因此 FLAC 帧头产生的 11 位 sync 不会被认成 MP3。
+`ProbePriority = 690`（容器结构行走层）。
+
+**树（D-058）**：正常文件是 `ID3v2` + `AudioFrames` + 可选 `ID3v1`/`APEv2`。标签后没有音频帧时
+只有标签节点：纯 “ID3 dump” → 单个 `ID3v2`（标签后跟 `ID3v1`/`APEv2` 时再加一个标签节点），
+标签后还有非音频字节 → `ID3v2` + 一个 `<trailing data>`，`TRUNCATED_CHILD` 说明“只解析了标签”。
+标签本身从不因没有音频而丢弃。
 
 **已知坑**：`bitrate_index = 0`（free format）没有可计算长度，报 `INVALID_LENGTH` 并停止帧链；
 `bitrate_index = 15`、version/layer 保留值直接判为非法帧头；frame sync 是 11 bit，不是 12 bit；
 按 `bitrate_index` 查表时 Layer I/II 与 Layer III 表不同，MPEG-2/2.5 与 MPEG-1 表也不同；
 ID3v1 字段是空格或 NUL 填充的固定宽度文本；ID3v1.1 用 comment 最后两字节表示 track；
-APEv2 全部为 little-endian，tag size 已包含 footer。
+APEv2 全部为 little-endian，tag size 已包含 footer；`ID3v2` 后没有帧链时只解析标签并可能留下
+`<trailing data>`，这是 D-058 的预期行为，不是截断缺陷。
 
 ---
 
@@ -981,6 +998,41 @@ HTML 用 `<meta charset>` 或 `<meta http-equiv="Content-Type" content="...chars
 
 ---
 
+## 26. Blu-ray MPLS / CLPI
+
+**规范**：BDA Blu-ray Disc Read-Only Format（header 5.3、PlayList 5.4、PlayListMark 5.5、
+ClipInfo 5.6、SequenceInfo 5.7、ProgramInfo 5.8、CPI 5.9、ClipMark 5.10）。结构对照
+libbluray `mpls_parse.c` / `clpi_parse.c`。
+
+**通用**：两个文件都是大端，开头 8 字节 `type_indicator`（4 字母 + 4 位 ASCII 版本）；
+`MPLS` header 是 3 个 u32 偏移 + 20 字节 reserved，`CLPI` header 是 5 个 u32 偏移 +
+12 字节 reserved，因此两者的首个 section 都从偏移 40 开始。
+
+**MPLS 树**：`Header` → `AppInfoPlayList` → `PlayList`（内含 `PlayListHeader`、
+`PlayItem[n]`、`SubPath[n]`）→ `PlayListMark` → 可选 `ExtensionData`；未覆盖区间为
+`<padding>`。PlayItem 与 SubPath 都按自身长度前进，因此内部未知字段安全。
+
+**CLPI 树**：`Header` → `ClipInfo` → `SequenceInfo` → `ProgramInfo` → `CPI` → `ClipMark`
+→ 可选 `ExtensionData`。
+
+**已知坑**
+
+- PlayItem 的 flags 是 11 位 reserved + 1 位 `is_multi_angle` + 4 位
+  `connection_condition`；按 u16 读时多角度位在 **bit 4**。
+- `still_time` 在 `still_mode != 1` 时是 reserved，不是时长。
+- STN stream 条目的两段长度都是 **u8**，不是 u16；secondary audio/video 的引用表在
+  两段之后，奇数条数后面要跳过 1 字节对齐。
+- `STN_table` 的 u16 长度**不含**自身 2 字节。
+- CPI 的 EP map 偏移基准点是 **`CPI_type` 字之后**，不是 section 起点，也不是长度字段起点；
+  差 2 字节就会读到错误的 fine 表偏移。
+- `number_of_EP_fine` 是 18 位，跨两个 16 位字（高 2 位在第一个字里）。
+- coarse 条目 8 字节、fine 条目 4 字节（不是 3 字节）；按 3 字节读会在第二个条目后错位。
+- ClipInfo 的 reserved 是 **2 字节**，按 1 字节读会让 `clip_stream_type` 整体错位。
+- ProgramInfo 的 ISRC 在属性长度**之内**，不是属性之后。
+- `ClipMark` 长度可以是 0，此时没有 `number_of_marks` 字段。
+
+---
+
 ## 23. RawData
 
 - 无规范；未知格式/损坏文件兜底，不抛异常。
@@ -1044,4 +1096,5 @@ ui08/dtim/meas/view/chrm` 解析为字段；LUT 类只解析通道数、矩阵�
 | PE | 稳定 | 头链 + 节表 + 每节原始字节 + overlay；`.rsrc` 目录树；节内容不解码；仅 `MZ` 时只解析 DOS 头 |
 | CLIP | 稳定（3 样本） | `CSFCHUNK` 容器 + 块容器 + 内嵌 SQLite；瓦片/矢量/3D 不解码 |
 | HTML/XML/SVG | 稳定（5 样本） | 标签即块；嵌套跟随标签；HTML void/省略结束标签；正文与注释写入字段 |
+| Blu-ray MPLS/CLPI | 稳定（4 样本） | 大端；section 与记录按自身长度前进；STN/CPI 位打包；不解析 ExtensionData |
 | ID3/EXIF/ICC | 稳定 | 内嵌解析器，不做顶层探测 |

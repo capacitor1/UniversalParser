@@ -6,9 +6,10 @@
 
 ## 1. 当前阶段
 
-**v1.3.0 已发布：JPEG 多流容器、`JP`/`MPF` APPn 分派与共享 JUMBF（D-055）。**
-Phase 0–7 已完成，`dist/` 中保留 v1.3.0 发布物；源码提交 `ec25203` 与 `v1.3.0` 标签已推送，
-GitHub Release 已发布并确认为 latest，两个附件与本地 `dist/` 哈希一致。
+**v1.4.0 已发布：Blu-ray `MPLS`/`CLPI` 原始解析（D-056）、探测优先级重排（D-057）、
+ID3 标签兜底（D-058）。**
+Phase 0–8 已完成，`dist/` 中保留 v1.4.0 发布物；源码提交与 `v1.4.0` 标签已推送，
+GitHub Release 已发布（记录见 `docs/archive/release-1.4.0.md`）。
 需要 .NET 10 Desktop Runtime（framework-dependent 单文件）。
 
 当前允许：
@@ -126,7 +127,7 @@ GitHub Release 已发布并确认为 latest，两个附件与本地 `dist/` 哈�
 当前保留：只有 ISOBMFF `chpl` 章节列表回归（`Formats/ChplParserTests.cs`）。
 其余历史测试已按用户要求删除，不再恢复。
 
-- 当前 `dotnet test`：**17 passed**（`chpl` 6 + JPEG 容器 11）。
+- 当前 `dotnet test`：**40 passed**（`chpl` 6 + JPEG 容器 11 + Blu-ray 8 + 探测 15）。
 - 不恢复旧的按格式解析测试或 GUI 测试；需要时针对当前代码重写。
 - 新测试必须覆盖真实行为，不能为通过而放宽断言。
 - 框架层改动至少运行 `dotnet build` 与 `dotnet test`；GUI/大文件行为用人工验证补充。
@@ -168,7 +169,7 @@ dotnet publish src/UniversalParser.App/UniversalParser.App.csproj `
   -p:PublishSingleFile=true `
   -p:DebugType=None -p:DebugSymbols=false -o dist
 Remove-Item dist/*.xml -Force
-Rename-Item dist/UniversalParser.exe UniversalParser_1.3.0.exe
+Rename-Item dist/UniversalParser.exe UniversalParser_1.4.0.exe
 Copy-Item universalparser.limits.example.json dist/
 ```
 

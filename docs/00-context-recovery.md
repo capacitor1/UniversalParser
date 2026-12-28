@@ -1,6 +1,6 @@
 # 00 — 上下文恢复摘要
 
-> 上下文丢失后先读这一页；适用版本 2026-12-27（v1.3.0）。
+> 上下文丢失后先读这一页；适用版本 2026-12-28（v1.4.0）。
 
 ---
 
@@ -15,6 +15,7 @@ UniversalParser 是一个 Windows WinForms 工具：把容器/分块型文件按
 ISOBMFF (mp4/mov/3gp/m4a/heic/avif)  RIFF (wav/avi/webp/ani/dls/wwise)  EBML (mkv/webm)
 FLV  ASF  FBX (binary)  PNG/APNG  JPEG  MIDI  PSD/PSB  Ogg (Vorbis/Opus/Theora/Speex/FLAC)
 FLAC  Blender .blend (uncompressed)  Protocol Buffers  Minecraft NBT (uncompressed)  MP3  CRI USM (Sofdec2)  GGUF  Raw
+Blu-ray BDMV (MPLS playlist / CLPI clip information)
 ```
 
 内嵌：EXIF、ID3v2、ICC、8BIM、JUMBF/C2PA（PNG `caBX`、JPEG `JP`）、MPF（CIPA DC-007）。
@@ -55,16 +56,18 @@ FLAC  Blender .blend (uncompressed)  Protocol Buffers  Minecraft NBT (uncompress
 
 ---
 
-## 4. 当前状态（v1.3.0）
+## 4. 当前状态（v1.4.0）
 
 - Phase 0–8 完成；2026-11-19 发布 v1.0.1；2026-12-21 完成 v1.1.0（PNG `caBX`/JUMBF 解析 +
   已知内容 Note 清理，D-044/D-045；MP3 D-046；CRI USM D-047；取消格式内软上限 D-048；
   GGUF D-049；PE/COFF D-050）。2026-12-21 完成 v1.2.0（CLIP D-051；关闭窗口 D-052；标记文本 D-053）。
   2026-12-23 完成 v1.2.1（ISOBMFF Nero `chpl` 章节列表，D-054）。
   2026-12-27 完成 v1.3.0（JPEG 多流容器、`JP`/`MPF` 分派、共享 JUMBF，D-055）。
-- 当前工作区发布物：`dist/UniversalParser_1.3.0.exe`（win-x64，单文件，framework-dependent）+
+  2026-12-29 完成 v1.4.0（Blu-ray `MPLS`/`CLPI` D-056；探测优先级重排 D-057；
+  ID3 标签兜底 D-058）。
+- 当前工作区发布物：`dist/UniversalParser_1.4.0.exe`（win-x64，单文件，framework-dependent）+
   `universalparser.limits.example.json`（无注释示例）。需要 .NET 10 Desktop Runtime (x64)。
-  v1.3.0 源码提交与标签 `v1.3.0` 已推送；GitHub Release 已发布并确认为 latest，
+  v1.3.0 源码提交与标签 `v1.3.0` 已推送；GitHub Release 已发布，
   两个附件大小与 SHA-256 均与本机 `dist/` 一致（记录见 `archive/release-1.3.0.md`）。
   v1.2.1 源码提交与标签 `v1.2.1` 已推送；GitHub Release 已发布，
   两个附件大小与 SHA-256 均与本机 `dist/` 一致（发布记录见 `archive/release-1.2.1.md`）。
@@ -77,9 +80,9 @@ FLAC  Blender .blend (uncompressed)  Protocol Buffers  Minecraft NBT (uncompress
 - v1.1.0 源码提交 `aaa84e9` 与标签 `v1.1.0` 已推送；
   [GitHub Release](https://github.com/capacitor1/UniversalParser/releases/tag/v1.1.0) 已发布并确认为 latest，
   两个附件大小与 SHA-256 均与本机 `dist/` 一致。
-- `dotnet build` 0 warning / 0 error（`AnalysisLevel=latest-all`）；`dotnet test` **17 passed**；
+- `dotnet build` 0 warning / 0 error（`AnalysisLevel=latest-all`）；`dotnet test` **40 passed**；
   `dotnet format --verify-no-changes` 通过。
-- 测试集在 v1.2.1 按用户要求清空重来；v1.3.0 保留 `chpl` 6 项并新增 JPEG 容器 11 项（内存构造样本）。
+- 测试集在 v1.2.1 按用户要求清空重来；v1.3.0 保留 `chpl` 6 项与 JPEG 容器 11 项；v1.4.0 新增 Blu-ray 8 项（内存构造样本）与探测 15 项（`DetectionTests`）。
 - 格式状态：除 PSD/PSB 为**不稳定**外，其余格式均为稳定原始解析。
 - 已知限制与暂缓项见 `01-open-issues.md`；不再自动扩展范围。
 
@@ -97,7 +100,7 @@ FLAC  Blender .blend (uncompressed)  Protocol Buffers  Minecraft NBT (uncompress
 | 6 | `05-implementation-history.md` | 阶段历史、格式覆盖矩阵 |
 | 7 | `07-quality-checklist.md` | 发布与验收检查表 |
 | 8 | `08-format-notes.md` | 各格式规范来源、范围语义、已知坑 |
-| — | `archive/` | 已完成决策全文、格式笔记全文、Phase 6 收尾记录、v1.0.0 / v1.0.1 / v1.1.0 / v1.2.0 / v1.2.1 / v1.3.0 发布记录 |
+| — | `archive/` | 已完成决策全文、格式笔记全文、Phase 6 收尾记录、v1.0.0 / v1.0.1 / v1.1.0 / v1.2.0 / v1.2.1 / v1.3.0 / v1.4.0 记录 |
 
 **冲突处理优先级：**
 
@@ -126,6 +129,7 @@ v1.2.0     CLIP STUDIO PAINT（.clip）容器 + 内嵌 SQLite（D-051）
            HTML/XML/SVG 标记解析（D-053）
 v1.2.1     ISOBMFF Nero 章节列表 `chpl`（D-054）
 v1.3.0     JPEG 多流容器、`JP`/`MPF` APPn 分派、共享 JUMBF/CBOR（D-055）
+v1.4.0     Blu-ray 播放列表 `MPLS` 与剪辑信息 `CLPI` 原始解析（D-056）
 ```
 
 后续工作必须有明确任务；不因“版本发布”自动解禁 `01` 中的暂缓项。
@@ -148,3 +152,7 @@ v1.3.0     JPEG 多流容器、`JP`/`MPF` APPn 分派、共享 JUMBF/CBOR（D-05
 | 2026-12-23 | v1.2.1 发布：源码提交 `52e718b` 与 `v1.2.1` 标签已推送；GitHub Release 两个附件重新下载核对，大小与 SHA-256 与本地 `dist/` 一致 |
 | 2026-12-27 | v1.3.0：JPEG 新增多流容器（4 个首尾相连 JPEG 流 → `Image[n]`，单流保持扁平）、`JP`（JPEG XT `En`/`Z` + JUMBF，`Z == 1` 建 box 子树）与 `MPF`（CIPA DC-007 MP Index IFD + 16 字节 MP Entry）APPn 分派（D-055）；JUMBF/CBOR 解析移到 `Formats/Embedded`，PNG `caBX` 与 JPEG `JP` 共用。真实样本 `PXL_20261227_021736256.RAW-01.COVER.jpg`（1,842,862 字节、4 流、C2PA 清单 7 个描述框、MPF 2 图）72 节点零诊断；17 passed |
 | 2026-12-27 | v1.3.0 发布：源码提交 `ec25203` 与 `v1.3.0` 标签已推送；GitHub Release 两个附件重新下载核对，大小与 SHA-256 与本地 `dist/` 一致（1,727,135 bytes，SHA-256 `461069A1…908A0E`） |
+| 2026-12-28 | v1.4.0：新增 Blu-ray 播放列表 `MPLS` 与剪辑信息 `CLPI` 原始解析（D-056）——大端 header + section 表、PlayItem/SubPath 按自身长度前进、STN 表（8 流组 + u8 长度记录 + secondary 引用表）、PlayListMark/ClipMark（14 字节）、CPI EP map（coarse 8 字节 / fine 4 字节）。真实样本 4 个（`00000.mpls` 926 B、`00010.mpls` 21,128 B、`00000.clpi` 1,280 B、`00001.clpi` 34,736 B）树校验零错误、0 节点错误 |
+| 2026-12-29 | 探测与标签：优先级改为判据强度分层 + 10 点刻度（Asf 1000 → Protobuf 490），签名类先探测，`ProbeOrder` 构造时算一次（D-057）；ISOBMFF 起始 box 集合扩到 12 个（补 `mfra`/`meta`/`mdat`/`sidx`/`ssix`/`prft`/`emsg`/`mvex`）；MP3 探测要求 3 个版本/层/采样率一致的帧头，合法 `ID3v2` 无帧链时以 `Weak` 只解析标签（D-058）；报告 Summary 增加探测置信度/优先级/证据。40 passed |
+| 2026-12-29 | v1.4.0 发布：源码提交 + `v1.4.0` 标签已推送；GitHub Release 两个附件重新下载核对，大小与 SHA-256 与本地 `dist/` 一致（记录见 `archive/release-1.4.0.md`） |
+

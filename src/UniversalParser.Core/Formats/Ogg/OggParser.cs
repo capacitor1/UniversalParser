@@ -16,7 +16,7 @@ public sealed class OggParser : IFormatParser
 
     public string Id => IdValue;
     public string DisplayName => DisplayNameValue;
-    public int ProbePriority => 165;
+    public int ProbePriority => 900;
     public bool IsFallback => false;
 
     public ProbeResult Probe(IRandomAccessSource source, ParseLimits limits, CancellationToken cancellationToken)

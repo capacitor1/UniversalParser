@@ -22,7 +22,7 @@ public sealed class ClipParser : IFormatParser
     /// An eight-byte signature plus a 40-byte head chunk with a fixed format value is a magic-only
     /// decision, so this sits just above the structural-heuristic formats and below ISOBMFF.
     /// </summary>
-    public int ProbePriority => 168;
+    public int ProbePriority => 960;
 
     public bool IsFallback => false;
 

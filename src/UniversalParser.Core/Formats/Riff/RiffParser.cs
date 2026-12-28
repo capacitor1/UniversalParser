@@ -19,7 +19,7 @@ public sealed class RiffParser : IFormatParser
 
     public string Id => IdValue;
     public string DisplayName => "Resource Interchange File Format";
-    public int ProbePriority => 100;
+    public int ProbePriority => 910;
     public bool IsFallback => false;
 
     public ProbeResult Probe(IRandomAccessSource source, ParseLimits limits, CancellationToken cancellationToken)

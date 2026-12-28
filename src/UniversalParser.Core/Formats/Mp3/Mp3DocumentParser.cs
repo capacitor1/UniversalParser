@@ -17,9 +17,6 @@ internal sealed class Mp3DocumentParser : IDisposable
 {
     private const int ScanBufferSize = 64 * 1024;
 
-    /// <summary>Consecutive valid headers required after a candidate before it is accepted.</summary>
-    private const int RequiredChainLength = 2;
-
     private readonly ParseContext _context;
     private readonly IRandomAccessSource _source;
     private readonly BufferedReadSource? _window;
@@ -48,7 +45,8 @@ internal sealed class Mp3DocumentParser : IDisposable
 
         // ---- leading ID3v2 tag -------------------------------------------------------------
         var position = 0L;
-        if (Mp3TagLocator.TryReadId3v2(_source, 0, out var id3v2))
+        var hasId3v2 = Mp3TagLocator.TryReadId3v2(_source, 0, out var id3v2);
+        if (hasId3v2)
         {
             children.Add(new FormatNode(
                 "ID3v2",
@@ -85,10 +83,13 @@ internal sealed class Mp3DocumentParser : IDisposable
 
         // ---- frame chain -------------------------------------------------------------------
         var audioChildren = ImmutableArray.CreateBuilder<FormatNode>();
+        var audioStart = position;
         var frameCount = 0;
         var sawVbrHeader = false;
         var totalSamples = 0L;
         var totalBytes = 0L;
+        var hasEstablishedStream = false;
+        var streamReference = default(Mp3FrameHeader);
         while (position + Mp3Constants.FrameHeaderLength <= audioEnd)
         {
             _context.ThrowIfCancellationRequested();
@@ -119,7 +120,7 @@ internal sealed class Mp3DocumentParser : IDisposable
                 continue;
             }
 
-            if (header.FrameLength <= 0)
+            if (!header.HasDerivableLength)
             {
                 // Free-format frames have no computable length; report the header and stop.
                 audioChildren.Add(BuildFrameNode(position, position + Mp3Constants.FrameHeaderLength, frameCount, isVbrHeader: false, string.Empty));
@@ -130,6 +131,47 @@ internal sealed class Mp3DocumentParser : IDisposable
                     new SourceRange(position, Mp3Constants.FrameHeaderLength));
                 position += Mp3Constants.FrameHeaderLength;
                 break;
+            }
+
+            if (!header.IsFreeFormat && hasEstablishedStream && !header.IsSameStream(streamReference))
+            {
+                // Version/layer/sampling cannot change inside one stream, so a lone mismatching header
+                // is a false sync. A coherent chain starting here is a genuinely concatenated stream
+                // and is adopted instead of being thrown away.
+                if (Mp3Parser.TryFindFrameChain(_source, position, audioEnd, out var nextStream))
+                {
+                    streamReference = nextStream;
+                }
+                else
+                {
+                    var next = FindNextFrame(position + 1, audioEnd);
+                    if (next < 0)
+                    {
+                        AddUnparsed(
+                            audioChildren,
+                            position,
+                            audioEnd,
+                            DiagnosticCodes.InvalidSignature,
+                            $"{audioEnd - position:N0} byte(s) do not continue the established MPEG stream; the remainder is unparsed.");
+                        position = audioEnd;
+                        break;
+                    }
+
+                    AddUnparsed(
+                        audioChildren,
+                        position,
+                        next,
+                        DiagnosticCodes.InvalidSignature,
+                        $"{next - position:N0} byte(s) contain a frame header that disagrees with the established stream and are not part of a frame.");
+                    position = next;
+                    continue;
+                }
+            }
+
+            if (!hasEstablishedStream)
+            {
+                hasEstablishedStream = true;
+                streamReference = header;
             }
 
             var frameEnd = position + header.FrameLength;
@@ -171,7 +213,7 @@ internal sealed class Mp3DocumentParser : IDisposable
             position = frameEnd;
         }
 
-        if (audioChildren.Count > 0)
+        if (frameCount > 0)
         {
             var audioRange = SourceRange.FromBounds(audioChildren[0].Range.Offset, audioChildren[^1].Range.End);
             children.Add(new FormatNode(
@@ -182,6 +224,11 @@ internal sealed class Mp3DocumentParser : IDisposable
                 audioChildren.ToImmutable(),
                 Mp3Parser.IdValue,
                 "mp3:audio"));
+        }
+
+        if (frameCount == 0)
+        {
+            ExplainMissingFrames(children, hasId3v2, id3v2, audioStart, audioEnd);
         }
 
         // ---- trailing tag node -------------------------------------------------------------
@@ -195,14 +242,6 @@ internal sealed class Mp3DocumentParser : IDisposable
                 stableId: string.Create(CultureInfo.InvariantCulture, $"mp3:trailer:{trailer.Kind}")));
         }
 
-        if (frameCount == 0)
-        {
-            _diagnostics.Warning(
-                DiagnosticCodes.TruncatedChild,
-                "No MPEG audio frame was found; the file may be truncated or may not be MPEG audio.",
-                new SourceRange(0, _source.Length));
-        }
-
         var range = new SourceRange(0, _source.Length);
         return new FormatNode(
             Mp3Parser.DisplayNameValue,
@@ -212,6 +251,49 @@ internal sealed class Mp3DocumentParser : IDisposable
             children.ToImmutable(),
             Mp3Parser.IdValue,
             "mp3-root");
+    }
+
+    /// <summary>
+    /// Handles a file that carries an ID3v2 tag but no audio frames. The tag stays selectable (that
+    /// is the whole point of an "ID3 dump" or of a tagged file whose payload is not MPEG audio), and
+    /// the bytes after it are kept visible as one explicit trailing-data node so the root never hides
+    /// them. A file that is only a tag produces just the tag node and no warning.
+    /// </summary>
+    private void ExplainMissingFrames(
+        ImmutableArray<FormatNode>.Builder children,
+        bool hasId3v2,
+        Mp3TagLocator.Id3v2Tag id3v2,
+        long audioStart,
+        long audioEnd)
+    {
+        if (hasId3v2 && id3v2.TotalLength >= _source.Length)
+        {
+            // "ID3 dump": the tag is the whole file, which the probe reports as Weak. Nothing is
+            // wrong with it, so no warning is emitted.
+            return;
+        }
+
+        if (audioStart < audioEnd)
+        {
+            // The frame walk already reported why these bytes are not frames; this node only makes
+            // the range visible.
+            children.Add(new FormatNode(
+                "<trailing data>",
+                NodeKind.Unparsed,
+                SourceRange.FromBounds(audioStart, audioEnd)));
+        }
+        else
+        {
+            // Tag (plus maybe a trailer) covers the whole file: a complete tag dump, not a defect.
+            return;
+        }
+
+        _diagnostics.Warning(
+            DiagnosticCodes.TruncatedChild,
+            hasId3v2
+                ? "No MPEG audio frame was found; only the ID3 tag(s) were parsed."
+                : "No MPEG audio frame was found; the file may be truncated or may not be MPEG audio.",
+            new SourceRange(0, _source.Length));
     }
 
     private static string FormatVbrKind(Mp3VbrHeader.Kind kind) => kind switch
@@ -239,8 +321,8 @@ internal sealed class Mp3DocumentParser : IDisposable
 
     /// <summary>
     /// Scans forward for the next plausible frame start. A candidate is accepted only when
-    /// <see cref="RequiredChainLength"/> consecutive headers validate, which keeps a stray 0xFF
-    /// byte pair from splitting the chain.
+    /// <see cref="Mp3Parser.TryFindFrameChain"/> confirms a coherent chain, which keeps a stray
+    /// 0xFF byte pair from splitting the chain.
     /// </summary>
     private long FindNextFrame(long start, long audioEnd)
     {
@@ -296,21 +378,8 @@ internal sealed class Mp3DocumentParser : IDisposable
         }
     }
 
-    private bool HasValidChain(long candidate, long audioEnd)
-    {
-        var position = candidate;
-        for (var index = 0; index < RequiredChainLength; index++)
-        {
-            if (!Mp3FrameHeader.TryRead(_source, position, audioEnd, out var header) || header.FrameLength <= 0)
-            {
-                return false;
-            }
-
-            position += header.FrameLength;
-        }
-
-        return true;
-    }
+    private bool HasValidChain(long candidate, long audioEnd) =>
+        Mp3Parser.TryFindFrameChain(_source, candidate, audioEnd, out _);
 
     private void AddUnparsed(
         ImmutableArray<FormatNode>.Builder children,

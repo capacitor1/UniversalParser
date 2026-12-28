@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using UniversalParser.Core.Binary;
 using UniversalParser.Core.Formats.Asf;
 using UniversalParser.Core.Formats.Blend;
+using UniversalParser.Core.Formats.BluRay;
 using UniversalParser.Core.Formats.Clip;
 using UniversalParser.Core.Formats.Cri;
 using UniversalParser.Core.Formats.Ebml;
@@ -27,12 +28,14 @@ using UniversalParser.Core.Model;
 namespace UniversalParser.Core.Parsing;
 
 /// <summary>
-/// Explicit parser registry. Detection is deterministic: strong match, then weak match,
-/// then the single fallback parser. Probe failures become diagnostics, never crashes.
+/// Explicit parser registry. Detection is deterministic: parsers are probed in a precomputed
+/// signature-first order, then a strong match wins, then the first weak match, then the single
+/// fallback parser. Probe failures become diagnostics, never crashes.
 /// </summary>
 public sealed class ParserRegistry
 {
     private readonly ImmutableArray<IFormatParser> _parsers;
+    private readonly ImmutableArray<IFormatParser> _probeOrder;
 
     public ParserRegistry(IEnumerable<IFormatParser> parsers)
     {
@@ -59,7 +62,21 @@ public sealed class ParserRegistry
         }
 
         _parsers = list;
+
+        // Compiling the probe order once keeps Detect allocation-free per file and gives the
+        // tie-breaker one documented meaning: equal priority falls back to registry order.
+        _probeOrder = list
+            .Where(static parser => !parser.IsFallback)
+            .OrderByDescending(static parser => parser.ProbePriority)
+            .ToImmutableArray();
     }
+
+    /// <summary>
+    /// Parsers in the exact order <see cref="Detect"/> probes them: highest priority first,
+    /// equal priorities in registry order, fallback excluded. Exposed for reports and tests so the
+    /// documented order cannot drift away from the runtime order.
+    /// </summary>
+    public ImmutableArray<IFormatParser> ProbeOrder => _probeOrder;
 
     public IReadOnlyList<IFormatParser> Parsers => _parsers;
 
@@ -67,6 +84,8 @@ public sealed class ParserRegistry
     [
         new IsoBmffParser(),
         new PeParser(),
+        new MplsParser(),
+        new ClpiParser(),
         new JpegParser(),
         new MarkupParser(),
         new OggParser(),
@@ -109,9 +128,7 @@ public sealed class ParserRegistry
         IFormatParser? bestWeak = null;
         var bestWeakProbe = ProbeResult.NoMatch;
 
-        foreach (var parser in _parsers
-                     .Where(static parser => !parser.IsFallback)
-                     .OrderByDescending(static parser => parser.ProbePriority))
+        foreach (var parser in _probeOrder)
         {
             cancellationToken.ThrowIfCancellationRequested();
 

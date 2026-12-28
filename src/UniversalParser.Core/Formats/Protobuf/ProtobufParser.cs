@@ -18,7 +18,7 @@ public sealed class ProtobufParser : IFormatParser
 
     public string Id => IdValue;
     public string DisplayName => DisplayNameValue;
-    public int ProbePriority => 90;
+    public int ProbePriority => 490;
     public bool IsFallback => false;
 
     public ProbeResult Probe(IRandomAccessSource source, ParseLimits limits, CancellationToken cancellationToken)

@@ -1,7 +1,7 @@
 # 03 — 全局风格指南
 
 > 定义解析结果、字段、节点、诊断、Hex、导出与 GUI 的统一风格。
-> 与 `02-product-decisions.md` 冲突时以 `02` 为准。适用于 v1.3.0。
+> 与 `02-product-decisions.md` 冲突时以 `02` 为准。适用于 v1.4.0。
 
 ---
 
@@ -343,7 +343,7 @@ RawData = 当前节点的完整编码范围，包含 header
 ```text
 UniversalParser Forensic Report
 ================================
-1. Summary        File / Size / Detected format / Parser / Parse status / Node path + range
+1. Summary        File / Size / Detected format / Probe confidence / Probe priority / Probe evidence / Node path + range
 2. Diagnostics    Severity / Code / Message / Range / Context
 3. Structure      Node tree with ranges; truncated/unparsed/padding markers
 4. Fields         Raw fields → inline explanations → derived → Note/Warning/Error
@@ -354,6 +354,7 @@ UniversalParser Forensic Report
 ### 9.3 完整性
 
 - Fields 始终完整写入，不按行数/字节数截断。
+- Summary 的探测三项（置信度、优先级、证据）始终写入，证据为空时写 `(none)`，便于事后判断误判原因。
 - Structure 完整写入。
 - Hex 是唯一二进制窗口：`<= 256 KiB` 完整；`> 256 KiB` 只写首 128 KiB + 尾 128 KiB，
   中间以独立说明行分隔，并提示 `Export Raw`。

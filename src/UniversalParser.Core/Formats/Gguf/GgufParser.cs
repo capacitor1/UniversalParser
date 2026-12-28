@@ -18,7 +18,7 @@ public sealed partial class GgufParser : IFormatParser
     public string DisplayName => DisplayNameValue;
 
     /// <summary>Magic plus a plausible version; above the structure-heuristic formats.</summary>
-    public int ProbePriority => 118;
+    public int ProbePriority => 930;
 
     public bool IsFallback => false;
 

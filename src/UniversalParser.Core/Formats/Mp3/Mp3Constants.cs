@@ -14,6 +14,13 @@ internal static class Mp3Constants
     public const int Id3v1ExtendedLength = 227;
     public const int ApeFooterLength = 32;
 
+    /// <summary>
+    /// Consecutive frame headers that must agree before a probe accepts the file as MPEG audio.
+    /// Three is the smallest count that still rejects a single accidental sync word followed by
+    /// unrelated data; it is an enumeration, not a data-size limit.
+    /// </summary>
+    public const int RequiredChainLength = 3;
+
     /// <summary>11-bit frame syncword, kept as the top bits of the first header byte.</summary>
     public const int SyncWord = 0x7FF;
 

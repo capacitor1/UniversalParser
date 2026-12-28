@@ -14,7 +14,7 @@ public sealed class FbxParser : IFormatParser
 
     public string Id => IdValue;
     public string DisplayName => "Filmbox";
-    public int ProbePriority => 140;
+    public int ProbePriority => 990;
     public bool IsFallback => false;
 
     public ProbeResult Probe(IRandomAccessSource source, ParseLimits limits, CancellationToken cancellationToken)

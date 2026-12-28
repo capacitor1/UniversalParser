@@ -14,7 +14,7 @@ public sealed class PngParser : IFormatParser
 
     public string Id => IdValue;
     public string DisplayName => "Portable Network Graphics";
-    public int ProbePriority => 150;
+    public int ProbePriority => 970;
     public bool IsFallback => false;
 
     public ProbeResult Probe(IRandomAccessSource source, ParseLimits limits, CancellationToken cancellationToken)

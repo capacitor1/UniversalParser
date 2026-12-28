@@ -118,7 +118,7 @@ UniversalParser.Tests/   Core 与格式回归测试
 
 - `Id`：稳定英文标识，如 `isobmff`
 - `DisplayName`：英文全称
-- `ProbePriority` + `Probe`：读取有限 header，返回 `NoMatch`/`WeakMatch`/`StrongMatch`
+- `ProbePriority` + `Probe`：读取有限 header，返回 `NoMatch`/`Weak`/`Strong`
 - `Parse`：构建节点树
 - `ParseNode`：解析单节点字段
 
@@ -138,15 +138,69 @@ UniversalParser.Tests/   Core 与格式回归测试
 
 ## 4. 注册与探测
 
-注册表是显式列表：`IsoBmff`、`Pe`、`Clip`、`Markup`、`Jpeg`、`Ogg`、`Blend`、`Png`、`Flac`、`Psd`、`Midi`、`Mp3`、`CriUsm`、`Gguf`、`Fbx`、`Asf`、`Flv`、`Ebml`、`Riff`、`Nbt`、`Protobuf`、`Raw`（兜底，必须唯一）。
+注册表是显式列表：`Asf`、`Fbx`、`Blend`、`Png`、`Clip`、`Mpls`、`Clpi`、`Gguf`、`Ebml`、`Riff`、
+`Ogg`、`Flac`、`Psd`、`Midi`、`CriUsm`、`Pe`、`Jpeg`、`Flv`、`IsoBmff`、`Mp3`、`Markup`、
+`Nbt`、`Protobuf`、`Raw`（兜底，必须唯一）。
 
-- 强匹配优先；同优先级按注册顺序；`Raw` 永远最后。
-- `PE` 用 172：`MZ` 加 `e_lfanew` 指向的 `PE\0\0` 是纯 magic 判定，高于一切按结构启发式探测的格式。
-- `CLIP` 用 168：`CSFCHUNK` 是 8 字节私有签名，紧跟 `CHNKHead` 才算强匹配。
-- `Markup` 用 140：文本格式不得压过任何二进制签名；方言由扩展名与首个标签判定。
-- 探测只读有限 header，不构建树；失败不抛异常。
-- 无 magic 的 Protobuf/NBT 使用低优先级（90/95）与结构证据；已有 magic 格式优先。
-- 探测结果写入报告，便于分析误判。
+### 4.1 判定流程
+
+`ParserRegistry.Detect` 是四段式，顺序在构造时算一次（`Registry.ProbeOrder`）：
+
+```text
+按 ProbePriority 降序逐项 Probe
+  ├─ 任一 Strong → 立即返回该 parser（后续不再探测）
+  ├─ 记下第一个 Weak（即优先级最高的 Weak）
+  └─ 全部 NoMatch → 用 Weak；仍没有 → Raw
+```
+
+结论：**`Strong` 永远压过 `Weak`，与数字无关；`ProbePriority` 只决定探测顺序，以及同置信度
+并列时谁赢。**所以优先级的作用是“让最容易判定、最不容易误判的探测先跑”：先跑完签名类，文件
+在第一个 `Strong` 就结束，既不做无谓的复杂扫描，也减少一个本来 `Strong` 的文件被某种结构启发
+式抢走的机会。
+
+`Weak` 的表达力只有“一个候选”，所以它必须同时满足两条：证据真实（不是猜的），且该文件没有更强
+的归属。目前的 `Weak` 只用于三类情况：签名残缺（截断的魔数）、纯 DOS 映像（只有 `MZ`），以及
+D-058 的合法 ID3 标签兜底。
+
+### 4.2 优先级刻度（D-057）
+
+数字是**分层刻度 + 10 点间隔**，不是历史累加值。层内顺序可按需微调，跨层不得随意插入。
+
+| 层 | 区间 | 判据 | 成员（从高到低） |
+|---|---|---|---|
+| 0. 固定长签名 | 1000–990 | ≥8 字节、多字段校验，判定与后续数据无关 | `Asf` 1000（16 字节 GUID）、`Fbx` 990（20 字节文本 magic） |
+| 1. 复合签名 / 8 字节魔数 | 980–940 | 魔数 + 头部字段共同成立，读取量恒定 | `Blend` 980（`BLENDER`+指针/端序/版本）、`Png` 970（8 字节签名）、`Clip` 960（`CSFCHUNK`+`CHNKHead`）、`Mpls` 950（`MPLS`+4 位版本）、`Clpi` 940（`HDMV`+4 位版本） |
+| 2. 4 字节精确 magic | 930–870 | 定长魔数，不读后续数据 | `Gguf` 930、`Ebml` 920、`Riff` 910、`Ogg` 900、`Flac` 890、`Psd` 880、`Midi` 870 |
+| 3. 短签名 + 二次确认 | 860–830 | 2–3 字节魔数，或需跳到另一偏移确认 | `CriUsm` 860、`Pe` 850（`MZ`+`e_lfanew` 的 `PE\0\0`）、`Jpeg` 840（`FFD8`）、`Flv` 830（3 字节） |
+| 4. 容器结构行走 | 700–690 | 必须走 box/帧链才能判定 | `IsoBmff` 700、`Mp3` 690 |
+| 5. 文本启发 | 600 | 读 4 KiB 文本并猜测方言 | `Markup` 600 |
+| 6. 无 magic 结构推断 | 500–490 | 全窗口按规范走完，最易误判 | `Nbt` 500、`Protobuf` 490 |
+| — | `int.MinValue` | 兜底，永不参与探测 | `Raw` |
+
+要点：
+
+- 层 0/1 判据固定、读取量恒定，因此排在最前；层 6 只有“窗口内完全合法”才算 `Strong`，排在最后。
+- 同层并存时用注册顺序兜底；跨层留出 ≥10 的间隔，新格式按判据归层后取层内空位，不再插空到
+  任意相邻数字之间。
+- `Nbt`(500) 高于 `Protobuf`(490) 是唯一真实存在的同置信度并列：首字节 `0x0A` 同时满足二者。
+  选择 NBT 优先，因为它的结构约束（根必须是 `TAG_Compound` 且完整覆盖文件）更强。
+
+### 4.3 各格式判据要点
+
+- `Pe`：`MZ` 加 `e_lfanew` 指向的 `PE\0\0`；只有 `MZ` 时为 `Weak`（纯 DOS 映像）。
+- `IsoBmff`：前 8 个 box 内出现任一 `LeadingBoxes` 成员即 `Strong`。命中集合为 `ftyp`/`styp`/
+  `sidx`/`ssix`/`prft`/`emsg`/`moov`/`moof`/`mvex`/`mfra`/`meta`/`mdat`；`free`/`skip`/`wide`/
+  `pnot` 只用于跳过，自身不算命中。`mdat`/`meta`/`sidx` 开头的文件因此也能识别。
+- `Mp3`：无强制 magic。要求连续 **3** 个帧头，且版本/层/采样率一致，这样其它码流的偶然
+  11 位 sync 不会被认成 MP3。
+- `Mp3` 的标签兜底（D-058）：结构合法的 `ID3v2` 后没有帧链时仍为 `Weak`，由 `mp3` 解析器建树，
+  树只有 `ID3v2`（+ 可选 `ID3v1`/`APEv2`）节点；标签后非音频区间是一个 `<trailing data>`。
+  这样 “ID3 dump” 与“标签 + 非 MPEG payload”的文件都能读标签，不会整份落 `Raw`。签名非法的
+  `ID3` 仍 `NoMatch`。
+- `Markup`：文本格式不得压过任何二进制签名；方言由扩展名与首个标签判定。
+- 探测只读有限 header，不构建树；失败不抛异常，转为 `PROBE_FAILED` 诊断。
+- 探测结果（parser、置信度、优先级、`ProbeResult.Reason` 证据文本）写入导出报告的 Summary；
+  GUI 根节点显示 `Detected format` 与 `Probe confidence`（D-025）。
 
 ---
 

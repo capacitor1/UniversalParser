@@ -16,7 +16,7 @@ public sealed class BlendParser : IFormatParser
 
     public string Id => IdValue;
     public string DisplayName => DisplayNameValue;
-    public int ProbePriority => 167;
+    public int ProbePriority => 980;
     public bool IsFallback => false;
 
     public ProbeResult Probe(IRandomAccessSource source, ParseLimits limits, CancellationToken cancellationToken)

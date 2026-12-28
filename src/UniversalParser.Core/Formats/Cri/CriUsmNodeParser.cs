@@ -241,7 +241,7 @@ public sealed class CriUsmParser : IFormatParser
     public string DisplayName => DisplayNameValue;
 
     /// <summary>Above the generic containers: the CRID magic plus a sane length is unambiguous.</summary>
-    public int ProbePriority => 135;
+    public int ProbePriority => 860;
 
     public bool IsFallback => false;
 

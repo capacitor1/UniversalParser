@@ -15,7 +15,7 @@ public sealed class EbmlParser : IFormatParser
 
     public string Id => IdValue;
     public string DisplayName => "Extensible Binary Meta Language";
-    public int ProbePriority => 110;
+    public int ProbePriority => 920;
     public bool IsFallback => false;
 
     public ProbeResult Probe(IRandomAccessSource source, ParseLimits limits, CancellationToken cancellationToken)

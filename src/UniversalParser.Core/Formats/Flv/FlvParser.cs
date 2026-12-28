@@ -15,7 +15,7 @@ public sealed class FlvParser : IFormatParser
 
     public string Id => IdValue;
     public string DisplayName => "Flash Video";
-    public int ProbePriority => 120;
+    public int ProbePriority => 830;
     public bool IsFallback => false;
 
     public ProbeResult Probe(IRandomAccessSource source, ParseLimits limits, CancellationToken cancellationToken)

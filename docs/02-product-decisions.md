@@ -1,6 +1,6 @@
 # 02 — 产品决策记录
 
-> 适用于 v1.3.0。当前生效规则在本文件；D-001 ~ D-055 的完整理由、实现含义、
+> 适用于 v1.4.0。当前生效规则在本文件；D-001 ~ D-056 的完整理由、实现含义、
 > 验收标准与历史背景见 `archive/02-product-decisions-full.md`。
 > 两者冲突时，以本文件的当前规则为准；需要恢复历史细节时再查 archive。
 
@@ -65,6 +65,9 @@
 | D-053 | 新增 HTML / XML / SVG 纯文本标记解析 | 生效 |
 | D-054 | ISOBMFF 新增 Nero 章节列表 `chpl` 解析 | 生效 |
 | D-055 | JPEG 多流容器、`JP`/`MPF` APPn 标识符与共享 JUMBF 解析 | 生效 |
+| D-056 | 新增 Blu-ray 播放列表 `MPLS` 与剪辑信息 `CLPI` 原始解析 | 生效 |
+| D-057 | 探测优先级按“判据强度分层 + 10 点刻度”重排，签名类优先 | 生效 |
+| D-058 | 合法 `ID3v2` 标签单独成树，标签后未知数据为 `<trailing data>` | 生效 |
 
 ---
 
@@ -144,6 +147,10 @@
   不允许进度停在 0（D-015）。
 - 根节点字段固定为 `File name`、`File size`、`Creation time`（UTC）、`File attributes`、
   `Detected format`、`Probe confidence`，不显示内部计数或 limits（D-025）。
+- 探测优先级是“判据强度分层 + 10 点刻度”（D-057）：固定长签名 1000–990、复合签名/8 字节魔数
+  980–940、4 字节精确 magic 930–870、短签名 + 二次确认 860–830、容器结构行走 700–690、
+  文本启发 600、无 magic 结构推断 500–490。`Strong` 先于 `Weak`，命中即返回；完整刻度表见
+  `04-architecture.md` §4.2。
 - 字段右键 `Copy Key`/`Copy Value`/`Copy Row`；Hex 支持拖选与复制；滚动条保证最后一行可达（D-021）。
 - `Settings` 只影响进程内：百分比小数位 1–6（默认 3）、Top N 3/5/8/10（默认 10）；
   百分比统一经 `ValueFormat.Percentage`，不在调用点硬编码精度（D-026）。
@@ -198,7 +205,13 @@
   `Control`/`Media Type`/`File Name`。未知 JUMBF box 保持 `Unparsed` + Note（D-044）。
 - MP3：`ID3v2` + `AudioFrames` + 尾部 `ID3v1`/`APEv2`；帧只解析 4 字节头并逐个建节点，
   payload 不解码；首个帧若是 Xing/Info/VBRI 头则命名为 `VbrHeader` 并读取其声明总量
-  （D-046）。
+  （D-046）。探测要求连续 3 个帧头的版本/层/采样率一致，避免其它码流的偶然 sync 被误判
+  （D-057）。
+- ID3 标签兜底（D-058）：结构合法的 `ID3v2` 即使后面没有音频帧，也由 `mp3` 解析器接管
+  （`Weak`），树只有 `ID3v2` 节点（有尾部 `ID3v1`/`APEv2` 时再加一个标签节点），标签后可辨认
+  的非音频区间用一个 `<trailing data>` 节点显式表示。目的是让 “ID3 dump” 和带标签但 payload
+  不是 MPEG 音频的文件仍然能读标签内容，而不是整份落到 `Raw`。签名本身非法的 `ID3`（版本 0/
+  0xFF、非 synchsafe 长度）仍是 `NoMatch`，不抢任何东西。
 - USM：`CRID` 头块 + 交错的 `@SFV`/`@SFA`/`@ALP`/`@SBT` 块序列；每块只解析 0x18
   字节头，`@UTF` 表作为 `CriTable` 子节点；基本流 payload 不解码（D-047）。
 - GGUF：`Header` + 每条 metadata 一个节点 + 每个 tensor info 一个节点 + 对齐后的
@@ -219,7 +232,58 @@
   属性、正文、注释写入节点字段，注释与 CDATA 为独立节点；元素间空白并入前一个节点。
   HTML 应用 void 元素与可省略结束标签规则，XML 严格要求配对；缺失结束标签、未加引号的
   属性、缺失引号、正文夹杂二进制都只报诊断并继续。base64 正文只显示长度（D-053）。
-
+- Blu-ray `MPLS` / `CLPI`：两者是 BDMV 导航文件，全部多字节整数为**大端**（D-056）。
+  - `MPLS`：8 字节 `type_indicator`（`MPLS` + 4 位十进制版本，如 `0200`）；header 为
+    `PlayList_start`/`PlayListMark_start`/`ExtensionData_start` 三个 u32 偏移 + 20 字节
+    reserved（首个 section 固定从偏移 40 开始）；随后是 `AppInfoPlayList`（u32 长度、
+    reserved、`playback_type`、条件 `playback_count`、8 字节 UO mask、
+    `random_access_flag`/`audio_mix_flag`/`lossless_bypass_flag`/`mvc_base_view_r_flag`/
+    `sdr_conversion_notification_flag` + reserved）。
+  - `PlayList()`：u32 长度、2 字节 reserved、`number_of_PlayItems`(u16)、
+    `number_of_SubPaths`(u16)，随后每个 PlayItem 按自身 **u16 长度**前进，每个 SubPath 按
+    **u32 长度**前进；section 长度字段的 4 字节以 `<padding>` 节点显式覆盖。
+  - PlayItem：`Clip_Information_file_name`(5 ASCII)、`Clip_codec_identifier`(4)、
+    11 位 reserved + `is_multi_angle`、4 位 `connection_condition`、`ref_to_STC_id`、
+    `IN_time`/`OUT_time`（45 kHz）、8 字节 UO mask、`random_access_flag` + reserved、
+    `still_mode`/`still_time`、可选多角度块（`number_of_angles`、6 位 reserved、
+    `is_different_audio`、`is_seamless_angle`、每角度 `clip_id`+`codec_id`+`stc_id`）。
+  - STN table：u16 长度、2 字节 reserved、8 个 u8 计数（primary video / primary audio /
+    PG / IG / secondary audio / secondary video / PiP PG / Dolby Vision）、4 字节 reserved；
+    每条 stream 是「u8 长度 + type + PID 等」与「u8 长度 + coding/format/rate/language」
+    两段分别按长度前进。secondary audio/video 另有跟随的引用表（奇数条数后补 1 字节）。
+  - SubPath：u32 长度、reserved、`sub_path_type`、15 位 reserved + `is_repeat_sub_path`、
+    reserved、`number_of_SubPlayItems`；每个 SubPlayItem 按 u16 长度前进（is_multi_clip、
+    3 字节 reserved、`ref_to_STC_id`、`IN_time`/`OUT_time`、`sync_PlayItem_id`、
+    `sync_PTS_of_PlayItem`）。
+  - `PlayListMark()`：u32 长度 + u16 条数 + 每条 **14 字节**（reserved、`mark_type`、
+    `ref_to_PlayItem_id`、`mark_time_stamp`、`entry_ES_PID`、`duration`）。
+  - `CLPI`：8 字节 `type_indicator`（`HDMV` + 版本）；header 为 `SequenceInfo`/`ProgramInfo`/
+    `CPI`/`ClipMark`/`ExtensionData` 五个 u32 绝对偏移 + 12 字节 reserved（ClipInfo 固定从
+    偏移 40 开始）。
+  - `ClipInfo`：u32 长度、**2 字节** reserved、`clip_stream_type`、`application_type`、
+    31 位 reserved + `is_ATC_delta`、`TS_recording_rate`、`number_of_source_packets`、
+    128 字节 reserved；随后 `TS_type_info` 用 u16 长度，再后（`is_ATC_delta` 时）是 ATC delta
+    表，`application_type == 6` 时是字体表。
+  - `SequenceInfo`：u32 长度、reserved、`number_of_ATC_sequences`；每条 ATC 序列含
+    `SPN_ATC_start`、`number_of_STC_sequences`、`offset_STC_id` 与一串
+    （`PCR_PID`、`SPN_STC_start`、`presentation_start_time`、`presentation_end_time`）。
+  - `ProgramInfo`：u32 长度、reserved、`number_of_programs`；每个 program 有
+    `SPN_program_sequence_start`、u16 `program_map_PID`、`number_of_streams`、
+    `number_of_groups`，每条 stream 是 u16 PID + u8 属性长度 + 属性 + **属性内的** 12 字节
+    ISRC。
+  - `CPI`：u32 长度、16 位字（12 位 reserved + 4 位 `CPI_type`）；EP map 的偏移基准点是
+    **`CPI_type` 字之后**的字节。每个 stream 条目是 PID(u16) + 10 位 reserved + 4 位
+    `EP_stream_type` + `number_of_EP_coarse`(16) + `number_of_EP_fine`(18，跨 2 个字节) +
+    u32 EP map 偏移；EP map 先给 u32 fine 表偏移，coarse 条目 **8 字节**（18 位
+    `ref_ep_fine_id` + 14 位 `PTS_EP_coarse` + 32 位 `SPN_EP_coarse`），fine 条目 **4 字节**
+    （1 位 `is_angle_change_point` + 3 位 `I_end_position_offset` + 11 位 `PTS_EP_fine` +
+    17 位 `SPN_EP_fine`）。
+  - `ClipMark`：u32 长度 + u16 条数 + 每条 14 字节（同 PlayListMark）；长度 0 表示空表。
+  - 全部计数受 `MaxDataLines` 约束；每条记录按自身长度或固定记录大小前进，不按
+    「预计条数 × 尺寸」推算尾部。
+  - 明确不做：不解析 `ExtensionData` 载荷（含 3D / PiP metadata / SS 表），不解释 MPLS 与
+    CLPI 之间的引用关系，不校验 `IN_time`/`OUT_time` 是否落在 STC 区间内，不重建播放时间线，
+    不检查成对文件的编号一致性（D-028）。
 ---
 
 ## 3. `ParseLimits` 配置

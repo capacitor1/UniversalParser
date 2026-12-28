@@ -14,11 +14,30 @@ public sealed class IsoBmffParser : IFormatParser
 
     private const int MaxProbeBoxes = 8;
 
+    /// <summary>
+    /// Boxes that identify an ISO BMFF file on their own when they are the first structural box.
+    /// Every entry is either a file-level type or a self-sized structural box that only exists in
+    /// this format family, so a stray four-character code in another container cannot produce a
+    /// match: the probe still requires a readable 8-byte box header first.
+    /// </summary>
     private static readonly HashSet<string> LeadingBoxes = new(StringComparer.Ordinal)
     {
-        "ftyp", "styp", "moov", "moof",
+        // File-level types (ISO/IEC 14496-12 §4.3 'ftyp', §8.16 'styp', §8.16.3 'sidx',
+        // 'ssix', 'prft' and 'emsg' from the segment/event families).
+        "ftyp", "styp", "sidx", "ssix", "prft", "emsg",
+        // Movie, fragment and movie-fragment index structure.
+        "moov", "moof", "mvex", "mfra",
+        // Item-based media (HEIF/AVIF) may open directly with the item metadata box.
+        "meta",
+        // Streamed cinema and some muxers write media data before any structural box.
+        "mdat",
     };
 
+    /// <summary>
+    /// Padding/preamble boxes that may legitimately precede the identifying box; the probe walks
+    /// past them instead of giving up. They never match on their own because the same four-character
+    /// codes appear as filler in other containers.
+    /// </summary>
     private static readonly HashSet<string> SkippableLeadingBoxes = new(StringComparer.Ordinal)
     {
         "free", "skip", "wide", "pnot",
@@ -26,7 +45,7 @@ public sealed class IsoBmffParser : IFormatParser
 
     public string Id => IdValue;
     public string DisplayName => "ISO Base Media File Format";
-    public int ProbePriority => 170;
+    public int ProbePriority => 700;
     public bool IsFallback => false;
 
     public ProbeResult Probe(IRandomAccessSource source, ParseLimits limits, CancellationToken cancellationToken)

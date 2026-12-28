@@ -14,7 +14,7 @@ public sealed class JpegParser : IFormatParser
 
     public string Id => IdValue;
     public string DisplayName => "JPEG Image";
-    public int ProbePriority => 160;
+    public int ProbePriority => 840;
     public bool IsFallback => false;
 
     public ProbeResult Probe(IRandomAccessSource source, ParseLimits limits, CancellationToken cancellationToken)

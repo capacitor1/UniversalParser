@@ -23,7 +23,7 @@ public sealed class PeParser : IFormatParser
     /// An explicit <c>MZ</c> header plus a <c>PE\0\0</c> signature is a magic-only decision, so this
     /// sits above every structure-heuristic parser and only below nothing that shares the prefix.
     /// </summary>
-    public int ProbePriority => 172;
+    public int ProbePriority => 850;
 
     public bool IsFallback => false;
 

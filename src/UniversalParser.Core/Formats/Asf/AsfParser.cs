@@ -15,7 +15,7 @@ public sealed class AsfParser : IFormatParser
 
     public string Id => IdValue;
     public string DisplayName => "Advanced Systems Format";
-    public int ProbePriority => 130;
+    public int ProbePriority => 1000;
     public bool IsFallback => false;
 
     public ProbeResult Probe(IRandomAccessSource source, ParseLimits limits, CancellationToken cancellationToken)

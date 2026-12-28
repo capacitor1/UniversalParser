@@ -112,6 +112,22 @@ internal readonly record struct Mp3FrameHeader(
         return true;
     }
 
+    /// <summary>
+    /// True when two headers can belong to the same stream. Bitrate is allowed to change (VBR
+    /// files), but the MPEG version, the layer and the sampling frequency cannot; requiring that
+    /// makes a coincidental sync word pattern far less likely to be accepted as a frame chain.
+    /// </summary>
+    public bool IsSameStream(in Mp3FrameHeader other) =>
+        Version == other.Version
+        && Layer == other.Layer
+        && SamplingFrequency == other.SamplingFrequency;
+
+    /// <summary>
+    /// True when the frame has a derivable length. Free-format frames (bitrate_index 0) and reserved
+    /// index combinations do not, so they can never anchor a chain.
+    /// </summary>
+    public bool HasDerivableLength => FrameLength > 0;
+
     public static string FormatVersion(int version) => version switch
     {
         0 => "0 (MPEG 2.5)",

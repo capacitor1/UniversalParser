@@ -1,6 +1,6 @@
 # 07 — 质量检查与发布清单
 
-> 适用于 v1.3.0。剩余限制见 `01-open-issues.md`，格式细节见 `08-format-notes.md`。
+> 适用于 v1.4.0。剩余限制见 `01-open-issues.md`，格式细节见 `08-format-notes.md`。
 
 ---
 
@@ -78,6 +78,7 @@
 | PE | 稳定 | 头链 + 节表 + 各节原始字节 + overlay；`.rsrc` 目录树；节内容不解码；仅 `MZ` 时只解析 DOS 头 |
 | CLIP | 稳定（3 样本） | `CSFCHUNK` + 块容器 + 内嵌 SQLite；瓦片/矢量/3D 不解码 |
 | HTML/XML/SVG | 稳定（5 样本） | 标签即块；HTML void/省略结束标签；XML 严格配对；正文与注释写入字段 |
+| Blu-ray MPLS/CLPI | 稳定（4 样本） | 大端；section 与记录按自身长度前进；STN/CPI 位打包；不解析 ExtensionData |
 
 ## 5. 性能与安全
 
@@ -94,7 +95,7 @@
 ## 6. 发布
 
 - [x] `dotnet build UniversalParser.sln`：0 warning / 0 error
-- [x] `dotnet test UniversalParser.sln`：17 passed（`chpl` 6 + JPEG 容器 11）
+- [x] `dotnet test UniversalParser.sln`：40 passed（`chpl` 6 + JPEG 容器 11 + Blu-ray 8 + 探测 15）
 - [x] `AnalysisLevel=latest-all` 下 0 warning；仅对契约/框架所有权的规则做有理由抑制
 - [x] App 启用 `RollForward=LatestMajor`
 - [x] `dotnet format --verify-no-changes`
@@ -114,7 +115,9 @@
 - [x] v1.2.1 本地构建/测试/格式验证（`chpl`）；源码与 `v1.2.1` 标签已推送
 - [x] `v1.2.1` GitHub Release 已发布，附件重新下载核对，大小与 SHA-256 与本机 `dist/` 一致
 - [x] v1.3.0 本地构建/测试/格式验证（JPEG 多流 / `JP` / `MPF`）；源码与 `v1.3.0` 标签已推送
+- [x] v1.4.0 本地构建/测试/格式验证（Blu-ray `MPLS` / `CLPI`、探测重排、ID3 兜底）；源码与 `v1.4.0` 标签已推送
 - [x] `v1.3.0` GitHub Release 已发布，附件重新下载核对，大小与 SHA-256 与本机 `dist/` 一致
+- [x] `v1.4.0` GitHub Release 已发布，附件重新下载核对，大小与 SHA-256 与本机 `dist/` 一致
 
 发布命令：
 

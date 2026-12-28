@@ -15,7 +15,7 @@ public sealed class PsdParser : IFormatParser
 
     public string Id => IdValue;
     public string DisplayName => DisplayNameValue;
-    public int ProbePriority => 155;
+    public int ProbePriority => 880;
     public bool IsFallback => false;
 
     public ProbeResult Probe(IRandomAccessSource source, ParseLimits limits, CancellationToken cancellationToken)

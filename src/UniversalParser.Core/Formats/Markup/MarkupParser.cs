@@ -22,7 +22,7 @@ public sealed class MarkupParser : IFormatParser
     /// Below the binary formats: a text file that happens to start with '&lt;' must not outrank a real
     /// container signature. The dialects are distinguished by the first tag.
     /// </summary>
-    public int ProbePriority => 140;
+    public int ProbePriority => 600;
 
     public bool IsFallback => false;
 

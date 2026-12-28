@@ -29,10 +29,12 @@
 | v1.2.1 | 2026-12-23 | ISOBMFF 新增 Nero 章节列表 `chpl` 解析（D-054）；测试集按用户要求重置为仅保留本次 `chpl` 回归（6 passed） |
 | v1.3.0 | 2026-12-27 | JPEG 多流容器（`Image[n]`）、`JP`（JPEG XT/JUMBF）与 `MPF`（CIPA DC-007）APPn 分派（D-055）；JUMBF/CBOR 解析移到 `Formats/Embedded` 与 PNG `caBX` 共用；新增 11 个 JPEG 回归（17 passed） |
 | 发布 | 2026-12-27 | v1.3.0 正式发布：源码提交 `ec25203` 与 `v1.3.0` 标签已推送；GitHub Release 两个附件核对一致 |
+| v1.4.0 | 2026-12-29 | Blu-ray 播放列表 `MPLS` 与剪辑信息 `CLPI` 原始解析（D-056）：section/记录按自身长度前进、STN 表、PlayListMark/ClipMark、CPI EP map。探测优先级改为“判据强度分层 + 10 点刻度”（D-057）：签名类先探测，`ProbeOrder` 构造时算一次；ISOBMFF 起始 box 集合扩到 12 个（补 `mfra`/`meta`/`mdat`/`sidx`/`ssix`/`prft`/`emsg`/`mvex`）；MP3 要求 3 个版本/层/采样率一致的帧头。合法 `ID3v2` 无帧链时以 `Weak` 只解析标签，标签后非音频区间为 `<trailing data>`（D-058）；报告 Summary 增加探测置信度/优先级/证据。新增 Blu-ray 8 项 + 探测 15 项回归（40 passed） |
+| 发布 | 2026-12-29 | v1.4.0 正式发布：源码提交与 `v1.4.0` 标签已推送；GitHub Release 两个附件核对一致 |
 
 Phase 6 起测试范围收缩为框架底层与部分格式回归；不再保留旧格式/GUI 测试。
 v1.2.1 起测试集按用户要求只保留当前任务相关用例。
-当前 `dotnet test` 为 **17 passed**（`chpl` 6 + JPEG 容器 11）。
+当前 `dotnet test` 为 **40 passed**（`chpl` 6 + JPEG 容器 11 + Blu-ray 8 + 探测 15）。
 
 ---
 
@@ -55,12 +57,14 @@ v1.2.1 起测试集按用户要求只保留当前任务相关用例。
 | Blender | `blend` | `Blender File` | block code 4CC | 12/17 字节头、三种块头；DNA1/GLOB/TEST/ENDB；SDNA 标注；其余内存块 `Unparsed`；ZSTD/Gzip 按 Raw |
 | Protobuf | `protobuf` | `Protocol Buffers` | wire type 规范名 | 不加载 `.proto`；varint/fixed32/fixed64/length-delimited/group；`field_number`/`wire_type`/`key`/值；文本/嵌套/字节启发式 |
 | NBT | `nbt` | `Named Binary Tag` | 规范 tag 类型名 | 仅无压缩；12 种 tag、列表/compound；名称/索引在右侧视图；压缩 NBT/MCA 按 Raw |
-| MP3 | `mp3` | `MPEG Audio Layer III` | `ID3v2`/`AudioFrames`/`Frame[n]`/`VbrHeader` | 逐帧头、Xing/Info/VBRI、ID3v1/APEv2；payload 不解码；低优先级探测（115） |
+| MP3 | `mp3` | `MPEG Audio Layer III` | `ID3v2`/`AudioFrames`/`Frame[n]`/`VbrHeader` | 逐帧头、Xing/Info/VBRI、ID3v1/APEv2；payload 不解码；结构探测 690 |
 | CRI USM | `usm` | `CRI USM (Sofdec2)` | `CridHeader`/`VideoChunk`/`AudioChunk`/`CriTable` | chunk 0x18 字节头、`@UTF` 表（schema/rows/strings/data）、VIDEO_HDRINFO/AUDIO_HDRINFO/VIDEO_SEEKINFO；基本流不解码 |
 | GGUF | `gguf` | `GGUF (GGML Universal File)` | `Header`/`Metadata`/`TensorInfo`/`TensorData` | header、12 种 metadata 值类型（含嵌套数组）、tensor info、对齐后数据区；权重不解码 |
 | PE/COFF | `pe` | `Portable Executable (PE)` | `DosHeader`/`CoffHeader`/`OptionalHeader`/`SectionHeader`/节名 | DOS 头 → PE 签名 → COFF/可选头 → 数据目录 → 节表 → 各节原始字节 → `<overlay>`；`.rsrc` 为独立容器显示资源目录；仅有 `MZ` 时只解析 DOS 头 |
-| CLIP | `clip` | `CLIP STUDIO PAINT (CLIP)` | `FileHeader`/`HeaderChunk`/`BlockData`/`SqliteChunk`/`FooterChunk` | `CSFCHUNK` 容器 + 块容器 + 内嵌 SQLite；瓦片/矢量/3D 不解码；探测优先级 168 |
-| HTML/XML/SVG | `markup` | `Markup (HTML / XML / SVG)` | 标签名 | 标签即块；HTML void/省略结束标签/raw text；XML 严格配对；正文与注释写入字段；探测优先级 140 |
+| CLIP | `clip` | `CLIP STUDIO PAINT (CLIP)` | `FileHeader`/`HeaderChunk`/`BlockData`/`SqliteChunk`/`FooterChunk` | `CSFCHUNK` 容器 + 块容器 + 内嵌 SQLite；瓦片/矢量/3D 不解码；探测优先级 960（复合签名层） |
+| HTML/XML/SVG | `markup` | `Markup (HTML / XML / SVG)` | 标签名 | 标签即块；HTML void/省略结束标签/raw text；XML 严格配对；正文与注释写入字段；探测优先级 600（文本启发层） |
+| Blu-ray MPLS | `mpls` | `Blu-ray Playlist (MPLS)` | `PlayItem[n]`/`SubPath[n]`/`PlayListMark` | 大端 header + section 表、PlayList 记录、STN 表、mark 表；探测优先级 950 |
+| Blu-ray CLPI | `clpi` | `Blu-ray Clip Information (CLPI)` | `ClipInfo`/`SequenceInfo`/`ProgramInfo`/`CPI`/`ClipMark` | 大端 section 表、ClipInfo、ATC/STC 序列、program 流表、EP map；探测优先级 940 |
 | Raw | `raw` | `Raw Data` | — | 未知文件整块 `Raw` |
 
 内嵌解析器：

@@ -70,7 +70,8 @@ public static class ForensicReportWriter
             : 0;
         var emittedHexLines = GetEmittedHexLineCount(request.Result.RawRange.Length, hexLines);
 
-        var total = request.Result.Fields.Length + emittedHexLines + 8;
+        // Fields + hex lines + the fixed summary/diagnostics/structure/limits steps.
+        var total = request.Result.Fields.Length + emittedHexLines + 13;
         var processed = 0L;
 
         void Step(string stage)
@@ -96,6 +97,16 @@ public static class ForensicReportWriter
                 $"   Size: {request.Source.Length:N0} bytes (0x{request.Source.Length:X16})"));
         writer.WriteLine(
             $"   Detected format: {ReportText.Escape(request.Document.ParserDisplayName)} ({request.Document.ParserId})");
+        writer.WriteLine($"   Probe confidence: {request.Document.Probe.Confidence}");
+        writer.WriteLine(
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"   Probe priority: {request.Document.Parser.ProbePriority.ToString(CultureInfo.InvariantCulture)}"));
+
+        // The probe reason explains why the detector picked this parser, which is the first thing a
+        // mis-detection investigation needs. It is written even when it is empty so the summary is
+        // always the same shape.
+        writer.WriteLine($"   Probe evidence: {ReportText.Escape(request.Document.Probe.Reason ?? "(none)")}");
         writer.WriteLine($"   Node: {ReportText.Escape(request.NodePath ?? request.Node.Name)}");
         writer.WriteLine($"   Node name: {ReportText.Escape(request.Node.Name)}");
         writer.WriteLine($"   Node kind: {request.Node.Kind}");
