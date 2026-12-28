@@ -111,3 +111,26 @@ Copy-Item universalparser.limits.example.json dist/
   （D-028）。
 - ATC delta 的条目只按项目读取，字段语义未展开。
 - JPEG XT 的 packet 不跨 APPn segment 拼接；MP Attribute IFD 只标注类型。
+
+## 文档同步
+
+- `02-product-decisions.md`：新增 D-057（探测优先级刻度）、D-058（ID3 标签兜底）与生效规则。
+- `01-open-issues.md`：格式边界补充 Blu-ray 与 ID3 兜底；测试基线更新为 40。
+- `08-format-notes.md`：新增 Blu-ray `MPLS`/`CLPI` 规范来源与已知坑；补充 ISOBMFF 起始 box
+  集合、Protobuf/NBT/MP3 的探测判据。
+- `04-architecture.md`：`§4` 重写为判定流程 + 优先级刻度表 + 各格式判据要点。
+- `03-style-guide.md`：报告 Summary 增加探测三项。
+- `00-context-recovery.md`、`05-implementation-history.md`、`07-quality-checklist.md`、
+  `README.md`、`AGENTS.md`：版本、测试数与状态更新。
+
+## GitHub 发布（2026-12-29）
+
+- 源码提交 [`b0607bc`](https://github.com/capacitor1/UniversalParser/commit/b0607bc)
+  已推送到 `main`；`v1.4.0` 标签（annotated）指向该提交。
+- [UniversalParser v1.4.0 Release](https://github.com/capacitor1/UniversalParser/releases/tag/v1.4.0)
+  已正式发布（非 draft、非 prerelease）。
+- 两个附件重新下载核对，大小与 SHA-256 均与本地 `dist/` 一致：
+  - `UniversalParser_1.4.0.exe`：1,786,015 bytes，
+    SHA-256 `07551108C20275A398BDEFCAC6184CE09577BDD1E0EE663C995A34E65279ED32`；
+  - `universalparser.limits.example.json`：87 bytes，
+    SHA-256 `4AFC50ED862B83F07EE387F249BBC00078984B246C597221A2D464FD8FAD8D61`。
