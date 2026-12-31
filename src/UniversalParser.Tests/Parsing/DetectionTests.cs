@@ -34,7 +34,7 @@ public sealed class DetectionTests
         Assert.Equal("asf", order[0].Id);
 
         // Every plain signature probe runs before every structural scanner.
-        var signatureFormats = new[] { "asf", "fbx", "blend", "png", "clip", "mpls", "clpi", "gguf", "ebml", "riff" };
+        var signatureFormats = new[] { "asf", "fbx", "blend", "png", "gif", "ivf", "mdmp", "fsb5", "clip", "mpls", "clpi", "pck", "bnk", "gguf", "ebml", "riff" };
         var structuralFormats = new[] { "isobmff", "mp3", "markup", "nbt", "protobuf" };
         var lastSignature = signatureFormats.Max(id => IndexOf(order, id));
         var firstStructural = structuralFormats.Min(id => IndexOf(order, id));

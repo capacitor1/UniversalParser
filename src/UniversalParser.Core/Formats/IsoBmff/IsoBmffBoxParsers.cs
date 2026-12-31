@@ -23,6 +23,7 @@ internal static class IsoBmffBoxParsers
                 "covr" => QuickTimeBoxes.Cover(context, node, header, data, fields),
                 "stik" => QuickTimeBoxes.StoreItemKind(context, node, header, data, fields),
                 "hdvd" => QuickTimeBoxes.Hdvd(context, node, header, data, fields),
+                "CNDA" => CanonBoxes.Cnda(context, node, header, data, fields),
                 _ => ContainerBoxes.Parse(context, node, header, data, fields),
             };
         }
@@ -38,6 +39,11 @@ internal static class IsoBmffBoxParsers
             "skip" => GeneralBoxes.Skip(context, node, header, data, fields),
             "wide" => GeneralBoxes.Wide(context, node, header, data, fields),
             "Xtra" => GeneralBoxes.Xtra(context, node, header, data, fields),
+
+            // Canon camera private boxes
+            "CNCV" => CanonBoxes.Cncv(context, node, header, data, fields),
+            "CNDM" => CanonBoxes.Cndm(context, node, header, data, fields),
+            "CNDA" => CanonBoxes.Cnda(context, node, header, data, fields),
 
             // Movie / track / media
             "mvhd" => MovieBoxes.Mvhd(context, node, header, data, fields),

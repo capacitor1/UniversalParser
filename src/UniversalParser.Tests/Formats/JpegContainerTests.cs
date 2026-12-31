@@ -95,6 +95,50 @@ public sealed class JpegContainerTests
     }
 
     [Fact]
+    public void UnrelatedFillerBetweenStreamsBecomesAnExplicitRange()
+    {
+        // Canon files put a short run of unrelated bytes between the thumbnail EOI and the next SOI.
+        var filler = new byte[] { 0x00, 0xAE, 0xC2, 0x77, 0xFF, 0xD8, 0x00, 0x11 };
+        var second = SingleStream("second");
+        var file = Combine(SingleStream("first"), filler, second);
+
+        var (document, source) = Parse(file, "canon-multi.jpg");
+        using (source)
+        {
+            Assert.Equal("jpeg-root:grouped", document.Root.StableId);
+            Assert.Equal(
+                ["Image[0]", "<unparsed data>", "Image[1]"],
+                document.Root.Children.Select(static node => node.Name));
+            Assert.Empty(NodeTreeValidator.Validate(document.Root, source.Length, requirePayloadCoverage: true));
+
+            var gap = document.Root.Children[1];
+            Assert.Equal(NodeKind.Unparsed, gap.Kind);
+            Assert.Equal(filler.Length, gap.Range.Length);
+            Assert.Equal(second.Length, document.Root.Children[2].Range.Length);
+            Assert.Contains(
+                document.Diagnostics,
+                static diagnostic => diagnostic.Code == DiagnosticCodes.TrailingData);
+        }
+    }
+
+    [Fact]
+    public void TrailingBytesAfterTheLastOfSeveralStreamsStayVisible()
+    {
+        var tail = new byte[] { 0xAA, 0xBB, 0xCC };
+        var file = Combine(SingleStream("first"), [0x01, 0x02], SingleStream("second"), tail);
+
+        var (document, source) = Parse(file, "tail-multi.jpg");
+        using (source)
+        {
+            Assert.Equal(
+                ["Image[0]", "<unparsed data>", "Image[1]", "<trailing data>"],
+                document.Root.Children.Select(static node => node.Name));
+            Assert.Equal(3, document.Root.Children[^1].Range.Length);
+            Assert.Empty(NodeTreeValidator.Validate(document.Root, source.Length, requirePayloadCoverage: true));
+        }
+    }
+
+    [Fact]
     public void ImageNodesCarryTheirOwnImageSummary()
     {
         var (document, source) = Parse(Combine(SingleStream("a"), SingleStream("b")), "two.jpg");

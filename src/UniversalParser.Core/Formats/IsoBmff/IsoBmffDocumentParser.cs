@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Globalization;
 using UniversalParser.Core.Binary;
+using UniversalParser.Core.Formats.Jpeg;
 using UniversalParser.Core.Model;
 using UniversalParser.Core.Parsing;
 
@@ -20,7 +21,7 @@ internal sealed class IsoBmffDocumentParser
         "moov", "trak", "edts", "mdia", "minf", "dinf", "stbl", "mvex", "moof", "traf",
         "mfra", "udta", "ilst", "ipro", "sinf", "schi", "rinf", "fiin", "paen", "meco",
         "iprp", "ipco", "grpl", "strk", "strd", "cinf", "tref", "trgr", "hnti", "hinf",
-        "----", "tapt", "meta", "iinf", "iref", "dref", "trep", "gmhd",
+        "----", "tapt", "meta", "iinf", "iref", "dref", "trep", "gmhd", "CNTH",
     };
 
     private static readonly HashSet<string> ForcedLeafBoxes = new(StringComparer.Ordinal)
@@ -60,6 +61,13 @@ internal sealed class IsoBmffDocumentParser
         while (position + MinBoxSize <= end)
         {
             _context.ThrowIfCancellationRequested();
+
+            if (parentType == "CNTH" && children.Count > 0)
+            {
+                AddCnthRemainder(children, position, end);
+                return children.ToImmutable();
+            }
+
             _context.ReportProgress("ISOBMFF", position, _source.Length);
 
             if (!IsoBmffBoxHeader.TryRead(
@@ -85,11 +93,17 @@ internal sealed class IsoBmffDocumentParser
                     range);
             }
 
-            var isContainer = !header.Truncated && IsContainer(header.Type, parentType);
+            var isCanonThumbnail = !header.Truncated && header.Type == "CNDA" && parentType == "CNTH";
+            var isContainer = !header.Truncated && (isCanonThumbnail || IsContainer(header.Type, parentType));
             var payloadRange = new SourceRange(header.PayloadOffset, header.PayloadLength);
             var childNodes = ImmutableArray<FormatNode>.Empty;
 
-            if (isContainer)
+            if (isCanonThumbnail)
+            {
+                // CNDA is a complete JPEG thumbnail; reuse the JPEG parser for its marker tree.
+                childNodes = JpegDocumentParser.ParseEmbedded(_context, payloadRange);
+            }
+            else if (isContainer)
             {
                 var childStart = ResolveChildStart(header, end);
                 if (childStart < header.PayloadOffset)
@@ -131,6 +145,12 @@ internal sealed class IsoBmffDocumentParser
             {
                 return children.ToImmutable();
             }
+        }
+
+        if (parentType == "CNTH" && children.Count > 0)
+        {
+            AddCnthRemainder(children, position, end);
+            return children.ToImmutable();
         }
 
         if (position < end)
@@ -266,6 +286,58 @@ internal sealed class IsoBmffDocumentParser
             start,
             end,
             NodeKind.Unparsed);
+    }
+
+    /// <summary>
+    /// Canon CNTH contains exactly one real child (CNDA) followed by zero padding and unrelated
+    /// bytes. ExifTool documents the same layout; keep the padding and the unknown remainder as
+    /// explicit nodes instead of letting box probing emit spurious diagnostics.
+    /// </summary>
+    private void AddCnthRemainder(ImmutableArray<FormatNode>.Builder children, long start, long end)
+    {
+        if (start >= end)
+        {
+            return;
+        }
+
+        var firstNonZero = FindFirstNonZero(start, end);
+        if (firstNonZero > start)
+        {
+            AddSynthetic(children, "<padding>", start, firstNonZero, NodeKind.Padding);
+        }
+
+        if (firstNonZero < end)
+        {
+            AddSynthetic(children, "<unparsed data>", firstNonZero, end, NodeKind.Unparsed);
+        }
+    }
+
+    private long FindFirstNonZero(long start, long end)
+    {
+        Span<byte> buffer = stackalloc byte[256];
+        var position = start;
+        while (position < end)
+        {
+            _context.ThrowIfCancellationRequested();
+            var count = (int)Math.Min(buffer.Length, end - position);
+            var read = SourceRead.ReadAtMost(_source, position, buffer[..count]);
+            if (read <= 0)
+            {
+                return end;
+            }
+
+            for (var index = 0; index < read; index++)
+            {
+                if (buffer[index] != 0)
+                {
+                    return position + index;
+                }
+            }
+
+            position += read;
+        }
+
+        return end;
     }
 
     private static void AddSynthetic(

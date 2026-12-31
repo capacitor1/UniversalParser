@@ -691,19 +691,43 @@ internal static class RiffChunkHandlers
 
     private static void BankHeader(RiffChunkContext context)
     {
-        var data = context.ReadPayload(20);
+        var data = context.ReadPayload(40);
         if (data.Length < 4)
         {
             context.Fields.Error(DiagnosticCodes.TruncatedPayload, "'BKHD' requires at least 4 bytes.", context.Layout.PayloadRange);
             return;
         }
 
-        context.Fields.Raw("dwBankGeneratorVersion", RiffRead.UInt32(data, 0, context.Endian), context.Range(0, 4));
+        var version = RiffRead.UInt32(data, 0, context.Endian);
+        context.Fields.Raw("dwBankGeneratorVersion", version, context.Range(0, 4));
         if (data.Length >= 8) context.Fields.Raw("dwSoundBankID", RiffRead.UInt32(data, 4, context.Endian), context.Range(4, 4));
         if (data.Length >= 12) context.Fields.Raw("dwLanguageID", RiffRead.UInt32(data, 8, context.Endian), context.Range(8, 4));
-        if (data.Length >= 16) context.Fields.Raw("dwFeedback", RiffRead.UInt32(data, 12, context.Endian), context.Range(12, 4));
+        if (data.Length >= 16)
+        {
+            context.Fields.Raw("uAlignment", RiffRead.UInt16(data, 12, context.Endian), context.Range(12, 2));
+            context.Fields.Raw("uAltValues", RiffRead.UInt16(data, 14, context.Endian), context.Range(14, 2));
+        }
+
         if (data.Length >= 20) context.Fields.Raw("dwProjectID", RiffRead.UInt32(data, 16, context.Endian), context.Range(16, 4));
-        context.AddUnparsedPayloadNote(Math.Min(data.Length, 20));
+        if (version >= 143 && data.Length >= 40)
+        {
+            context.Fields.Raw("dwBankType", RiffRead.UInt32(data, 20, context.Endian), context.Range(20, 4));
+            context.Fields.Raw("Hash", HexFormatting.Format(data.AsSpan(24, 16), 16), context.Range(24, 16));
+        }
+
+        var required = version >= 143 ? 40L : 20L;
+        if (context.PayloadLength < required)
+        {
+            context.Fields.Warning(
+                DiagnosticCodes.TruncatedPayload,
+                $"Chunk 'BKHD' payload is {context.PayloadLength} byte(s); version {version} requires {required}.",
+                context.Layout.PayloadRange);
+        }
+        else
+        {
+            context.AddUnparsedPayloadNote(required);
+        }
+
         context.AddTruncationWarning();
     }
 

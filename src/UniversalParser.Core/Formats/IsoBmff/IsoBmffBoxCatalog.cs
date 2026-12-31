@@ -46,6 +46,9 @@ internal static class IsoBmffBoxCatalog
         // Nero chapter list
         "chpl",
 
+        // Canon camera private boxes
+        "CNCV", "CNDM", "CNTH", "CNDA",
+
         // HEIF / AVIF
         "pitm", "iloc", "idat", "infe", "colr", "hvcC", "ispe", "irot", "pixi", "ipma",
         "auxC", "imir", "clli", "av1C",

@@ -6,10 +6,11 @@
 
 ## 1. 当前阶段
 
-**v1.4.0 已发布：Blu-ray `MPLS`/`CLPI` 原始解析（D-056）、探测优先级重排（D-057）、
-ID3 标签兜底（D-058）。**
-Phase 0–8 已完成，`dist/` 中保留 v1.4.0 发布物；源码提交与 `v1.4.0` 标签已推送，
-GitHub Release 已发布（记录见 `docs/archive/release-1.4.0.md`）。
+**v1.5.0 已正式发布：Wwise SoundBank（BNK）解析
+（D-061）、Wwise File Package（PCK）解析与嵌套 BNK/RIFF 复用（D-062）、GIF 解析（D-063）、
+IVF 视频容器解析（D-064）、FMOD FSB5 SoundBank 解析（D-065）、Windows MiniDump 解析（D-066）、
+Canon MOV 私有块 `CNCV`/`CNDM`/`CNTH`（`CNDA` 内嵌 JPEG/EXIF 缩略图，D-059）与 JPEG 多流间无关字节识别（D-060）。**
+上一版本 v1.4.0 为 Blu-ray `MPLS`/`CLPI`、探测重排与 ID3 兜底。
 需要 .NET 10 Desktop Runtime（framework-dependent 单文件）。
 
 当前允许：
@@ -17,7 +18,7 @@ GitHub Release 已发布（记录见 `docs/archive/release-1.4.0.md`）。
 - 缺陷修复、字段/命名打磨、真实样本暴露的边界修正。
 - 文档维护与压缩；把已完成内容归档到 `docs/archive/`。
 - 明确任务驱动的新格式/新能力；必须先更新 `02-product-decisions.md` 与 `01-open-issues.md`。
-- 重新构建、测试与发布。
+- 重新构建、测试与本地发布（推送 GitHub 须用户明确要求）。
 
 当前仍禁止：
 
@@ -31,19 +32,11 @@ GitHub Release 已发布（记录见 `docs/archive/release-1.4.0.md`）。
 
 ## 2. 每次开始工作前必须读
 
-按顺序：
+按顺序：`00-context-recovery.md` → `01-open-issues.md` → `02-product-decisions.md` →
+`03-style-guide.md` → `04-architecture.md` → `05-implementation-history.md` →
+`07-quality-checklist.md` → 与任务相关的 `08-format-notes.md`。
 
-1. `docs/00-context-recovery.md`
-2. `docs/01-open-issues.md`
-3. `docs/02-product-decisions.md`
-4. `docs/03-style-guide.md`
-5. `docs/04-architecture.md`
-6. `docs/05-implementation-history.md`
-7. `docs/07-quality-checklist.md`
-8. 与当前任务相关的 `docs/08-format-notes.md`
-
-需要完整历史理由、验收细节或被压缩掉的实现记录时，再查 `docs/archive/`。
-如果上下文被压缩，不要凭记忆继续；先读上述文档。
+需要完整历史理由/验收细节时再查 `docs/archive/`。上下文被压缩时不要凭记忆继续。
 
 ---
 
@@ -64,18 +57,13 @@ GitHub Release 已发布（记录见 `docs/archive/release-1.4.0.md`）。
 
 ### 字段与显示
 
-- 原始字段名必须遵循官方规范：
-  - 官方是 snake_case 就 snake_case
-  - 官方是 camelCase 就 camelCase
-  - 官方是 PascalCase 就 PascalCase
-  - 官方是 prose label（如 `Bit depth`）就保留原写法
-  - 不翻译、不擅自统一大小写
+- 原始字段名遵循官方规范写法（snake_case / camelCase / PascalCase / prose label），
+  不翻译、不擅自统一大小写。
 - 官方没有明确命名的原始字段：使用描述性英文键，**不加尖括号**。
 - 原始值优先：`official_name = raw_value`；短解释用 `raw_value (human)`；
   长解释另起尖括号条目。
 - 尖括号只允许用于：非原始派生值、极度重要的短 Note、解析器内部错误。
-- 原始字段本身绝不允许加尖括号。
-- 规范已有原始 `size`/`length` 时先展示它；不要用 `<PayloadLength>` 取代。
+- 原始字段本身绝不允许加尖括号；规范已有原始 `size`/`length` 时先展示它。
 
 ### 语言
 
@@ -105,8 +93,8 @@ GitHub Release 已发布（记录见 `docs/archive/release-1.4.0.md`）。
 
 - 默认：子节点必须完全位于父节点范围内，兄弟节点不重叠。
 - 默认：padding 计入节点长度；未覆盖区间显式表示，不能有“看不见的空洞”。
-- 特殊格式允许忽略部分框架数据（如 FBX footer），但必须在 `08-format-notes.md`
-  记录，并尽量用显式合成节点表示。
+- 特殊格式允许忽略部分框架数据（如 FBX footer、Canon CNTH 尾部），但必须在
+  `08-format-notes.md` 记录，并尽量用显式合成节点表示。
 
 ---
 
@@ -118,18 +106,14 @@ GitHub Release 已发布（记录见 `docs/archive/release-1.4.0.md`）。
 - 优先使用 `ReadOnlySpan<byte>`、`Memory<byte>`、`System.Buffers`。
 - 避免重复基础设施：I/O、进度、字节格式化、字符串清洗各只有一份。
 - 注释解释“为什么”，不解释显而易见的“是什么”。
-- 不写超长单行；不滥用空行；保持可读性。
 
 ---
 
 ## 5. 测试要求
 
-当前保留：只有 ISOBMFF `chpl` 章节列表回归（`Formats/ChplParserTests.cs`）。
-其余历史测试已按用户要求删除，不再恢复。
-
-- 当前 `dotnet test`：**40 passed**（`chpl` 6 + JPEG 容器 11 + Blu-ray 8 + 探测 15）。
+- 当前 `dotnet test`：**76 passed**（`chpl` 6 + JPEG 容器 13 + Canon 1 + Blu-ray 8 + BNK 8 + PCK 5 + GIF 5 + IVF 5 + FSB5 5 + MDMP 5 + 探测 15）。
 - 不恢复旧的按格式解析测试或 GUI 测试；需要时针对当前代码重写。
-- 新测试必须覆盖真实行为，不能为通过而放宽断言。
+- 新测试必须覆盖真实行为，不能为通过而放宽断言；自动化测试只用内存构造样本。
 - 框架层改动至少运行 `dotnet build` 与 `dotnet test`；GUI/大文件行为用人工验证补充。
 - 发布前额外运行 `dotnet format --verify-no-changes` 并验证 exe 启动。
 
@@ -137,13 +121,12 @@ GitHub Release 已发布（记录见 `docs/archive/release-1.4.0.md`）。
 
 ## 6. 文档维护
 
-- 当前决策/规则：更新 `docs/02-product-decisions.md`（只保留生效规则）。
-- 当前风格：`docs/03-style-guide.md`；架构：`docs/04-architecture.md`。
-- 当前限制/暂缓项：`docs/01-open-issues.md`；格式坑：`docs/08-format-notes.md`。
-- 阶段与发布历史：`docs/05-implementation-history.md`。
-- 已完成决策的完整理由、验收、格式笔记全文、历史关闭记录：放 `docs/archive/`，只追加。
-- 每次重要变更，在 `docs/00-context-recovery.md` 的“最近变更”追加一行。
-- 文档只写当前有效信息；旧样本路径、旧测试名、旧实现文件列表不留在主文档。
+- 当前决策/规则：`02-product-decisions.md`；风格：`03-style-guide.md`；架构：`04-architecture.md`。
+- 限制/暂缓项：`01-open-issues.md`；格式坑：`08-format-notes.md`；阶段/发布：`05-implementation-history.md`。
+- 已完成决策全文、格式笔记全文、历史关闭记录：`docs/archive/`，只追加。
+- 每次重要变更在 `00-context-recovery.md` 的“最近变更”追加一行。
+- 文档只写当前有效信息；代码已体现的逐字段实现细节不重复写入主文档；旧样本路径、
+  旧测试名、旧实现文件列表不留在主文档。
 
 **不要把重要信息只留在聊天里。**
 
@@ -152,9 +135,8 @@ GitHub Release 已发布（记录见 `docs/archive/release-1.4.0.md`）。
 ## 7. 测试与样本规则
 
 - **写完代码后必须主动进行基础测试。** 至少运行 `dotnet build` 和 `dotnet test`。
-- 优先构造最小样本；也可以请用户提供真实样本。构造/转换可用 Python、`.cmd`/`.ps1`
-  或 `ffmpeg`/`ffprobe`。
-- 冷门块/box 名称、字段名或规范细节不要猜；先查官方规范，并把结论记录到 `08`。
+- 优先构造最小样本；也可请用户提供真实样本。构造/转换可用 Python、`.cmd`/`.ps1`、`ffmpeg`。
+- 冷门块/box 名称、字段名或规范细节不要猜；先查官方/ExifTool 等资料并记录到 `08`。
 - 同一个块/box 连续解析失败两次以上，必须查规范或对照真实样本，不能继续盲改。
 - 测试样本放入 `fixtures/`，记录来源、生成命令、预期结果；验证后按用户要求删除。
 - 自动化测试不得依赖 `fixtures/`；不提交来源不明的大文件。
@@ -169,7 +151,7 @@ dotnet publish src/UniversalParser.App/UniversalParser.App.csproj `
   -p:PublishSingleFile=true `
   -p:DebugType=None -p:DebugSymbols=false -o dist
 Remove-Item dist/*.xml -Force
-Rename-Item dist/UniversalParser.exe UniversalParser_1.4.0.exe
+Rename-Item dist/UniversalParser.exe UniversalParser_1.5.0.exe
 Copy-Item universalparser.limits.example.json dist/
 ```
 

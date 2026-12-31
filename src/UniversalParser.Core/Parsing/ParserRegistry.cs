@@ -3,20 +3,26 @@ using UniversalParser.Core.Binary;
 using UniversalParser.Core.Formats.Asf;
 using UniversalParser.Core.Formats.Blend;
 using UniversalParser.Core.Formats.BluRay;
+using UniversalParser.Core.Formats.Bnk;
 using UniversalParser.Core.Formats.Clip;
 using UniversalParser.Core.Formats.Cri;
 using UniversalParser.Core.Formats.Ebml;
 using UniversalParser.Core.Formats.Fbx;
 using UniversalParser.Core.Formats.Flac;
 using UniversalParser.Core.Formats.Flv;
+using UniversalParser.Core.Formats.Fsb5;
 using UniversalParser.Core.Formats.Gguf;
+using UniversalParser.Core.Formats.Gif;
 using UniversalParser.Core.Formats.IsoBmff;
+using UniversalParser.Core.Formats.Ivf;
 using UniversalParser.Core.Formats.Jpeg;
 using UniversalParser.Core.Formats.Markup;
+using UniversalParser.Core.Formats.Mdmp;
 using UniversalParser.Core.Formats.Midi;
 using UniversalParser.Core.Formats.Mp3;
 using UniversalParser.Core.Formats.Nbt;
 using UniversalParser.Core.Formats.Ogg;
+using UniversalParser.Core.Formats.Pck;
 using UniversalParser.Core.Formats.Pe;
 using UniversalParser.Core.Formats.Png;
 using UniversalParser.Core.Formats.Protobuf;
@@ -92,6 +98,10 @@ public sealed class ParserRegistry
         new BlendParser(),
         new ClipParser(),
         new PngParser(),
+        new GifParser(),
+        new IvfParser(),
+        new Fsb5Parser(),
+        new MdmpParser(),
         new FlacParser(),
         new PsdParser(),
         new MidiParser(),
@@ -102,6 +112,8 @@ public sealed class ParserRegistry
         new EbmlParser(),
         new CriUsmParser(),
         new GgufParser(),
+        new BnkParser(),
+        new PckParser(),
         new RiffParser(),
         new NbtParser(),
         new ProtobufParser(),

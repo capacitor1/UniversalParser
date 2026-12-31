@@ -27,30 +27,49 @@ internal sealed class JpegDocumentParser : IDisposable
     private readonly IRandomAccessSource _source;
     private readonly BufferedReadSource? _window;
     private readonly DiagnosticBag _diagnostics;
+    private long _limit;
+    private bool _reportProgress;
 
-    public JpegDocumentParser(ParseContext context)
+    public JpegDocumentParser(ParseContext context, bool useWindow = true)
     {
         ArgumentNullException.ThrowIfNull(context);
         _context = context;
-        _window = context.Source.Length >= BufferedReadSource.MinimumLength
+        _window = useWindow && context.Source.Length >= BufferedReadSource.MinimumLength
             ? new BufferedReadSource(context.Source)
             : null;
         _source = _window ?? context.Source;
+        _limit = context.Source.Length;
         _diagnostics = context.Diagnostics;
     }
 
     public void Dispose() => _window?.Dispose();
 
-    public FormatNode Parse()
-    {
-        var fileRange = new SourceRange(0, _source.Length);
-        var streams = new List<JpegStream>();
-        var position = 0L;
+    public FormatNode Parse() => ParseRange(new SourceRange(0, _source.Length), reportProgress: true);
 
-        while (position < _source.Length)
+    /// <summary>
+    /// Builds the marker tree of a JPEG stream embedded in another container (for example Canon
+    /// CNDA thumbnails). Offsets stay absolute in the underlying source, while all scans are
+    /// bounded to the supplied payload range.
+    /// </summary>
+    internal static ImmutableArray<FormatNode> ParseEmbedded(ParseContext context, SourceRange range)
+    {
+        using var parser = new JpegDocumentParser(context, useWindow: false);
+        return parser.ParseRange(range, reportProgress: false).Children;
+    }
+
+    private FormatNode ParseRange(SourceRange range, bool reportProgress)
+    {
+        _limit = range.End;
+        _reportProgress = reportProgress;
+        var streams = new List<JpegStream>();
+        var position = range.Offset;
+        SourceRange? gapBefore = null;
+        long? trailingStart = null;
+
+        while (position < _limit)
         {
             _context.ThrowIfCancellationRequested();
-            var stream = ParseStream(position);
+            var stream = ParseStream(position, gapBefore);
             streams.Add(stream);
             if (!stream.EndsAtEoi || stream.End <= position)
             {
@@ -59,24 +78,65 @@ internal sealed class JpegDocumentParser : IDisposable
                 break;
             }
 
-            position = stream.End;
+            if (stream.End >= _limit)
+            {
+                position = _limit;
+                break;
+            }
+
+            if (StartsAnotherStream(stream.End))
+            {
+                gapBefore = null;
+                position = stream.End;
+                continue;
+            }
+
+            var next = FindNextStreamStart(stream.End);
+            if (next < 0)
+            {
+                trailingStart = stream.End;
+                position = _limit;
+                break;
+            }
+
+            // Bytes between EOI and the next SOI are unrelated filler: keep them as an explicit
+            // range instead of swallowing the following image as trailing data.
+            gapBefore = SourceRange.FromBounds(stream.End, next);
+            position = next;
         }
 
-        return streams.Count switch
+        if (streams.Count == 0)
         {
-            0 => CreateRoot(fileRange, ImmutableArray<FormatNode>.Empty, isGrouped: false),
-            1 => CreateRoot(fileRange, streams[0].Children, isGrouped: false),
-            _ => CreateGroupedRoot(fileRange, streams),
-        };
-    }
+            return CreateRoot(range, ImmutableArray<FormatNode>.Empty, isGrouped: false);
+        }
 
-    private static FormatNode CreateGroupedRoot(SourceRange fileRange, List<JpegStream> streams)
-    {
-        var children = ImmutableArray.CreateBuilder<FormatNode>(streams.Count);
+        if (streams.Count == 1)
+        {
+            var children = streams[0].Children.ToBuilder();
+            if (trailingStart is { } tail && tail < _limit)
+            {
+                AddUnparsed(
+                    children,
+                    tail,
+                    _limit,
+                    "<trailing data>",
+                    DiagnosticCodes.TrailingData,
+                    $"{_limit - tail} byte(s) follow the EOI marker.");
+            }
+
+            return CreateRoot(range, children.ToImmutable(), isGrouped: false);
+        }
+
+        var grouped = ImmutableArray.CreateBuilder<FormatNode>();
         for (var index = 0; index < streams.Count; index++)
         {
             var stream = streams[index];
-            children.Add(new FormatNode(
+            if (stream.GapBefore is { Length: > 0 } gap)
+            {
+                AddGap(grouped, gap);
+            }
+
+            grouped.Add(new FormatNode(
                 string.Create(CultureInfo.InvariantCulture, $"Image[{index}]"),
                 NodeKind.Container,
                 SourceRange.FromBounds(stream.Start, stream.End),
@@ -85,10 +145,21 @@ internal sealed class JpegDocumentParser : IDisposable
                 stableId: string.Create(CultureInfo.InvariantCulture, $"jpeg:image:{stream.Start}")));
         }
 
-        return CreateRoot(fileRange, children.ToImmutable(), isGrouped: true);
+        if (trailingStart is { } trailing && trailing < _limit)
+        {
+            AddUnparsed(
+                grouped,
+                trailing,
+                _limit,
+                "<trailing data>",
+                DiagnosticCodes.TrailingData,
+                $"{_limit - trailing} byte(s) follow the EOI marker.");
+        }
+
+        return CreateRoot(range, grouped.ToImmutable(), isGrouped: true);
     }
 
-    private JpegStream ParseStream(long start)
+    private JpegStream ParseStream(long start, SourceRange? gapBefore)
     {
         var children = ImmutableArray.CreateBuilder<FormatNode>();
         var position = start;
@@ -96,15 +167,18 @@ internal sealed class JpegDocumentParser : IDisposable
         var seenEoi = false;
         var endsAtEoi = false;
 
-        while (position < _source.Length)
+        while (position < _limit)
         {
             _context.ThrowIfCancellationRequested();
-            _context.ReportProgress("JPEG", position, _source.Length);
+            if (_reportProgress)
+            {
+                _context.ReportProgress("JPEG", position, _limit);
+            }
 
-            if (!JpegMarker.TryRead(_source, position, _source.Length, out var marker, out var error))
+            if (!JpegMarker.TryRead(_source, position, _limit, out var marker, out var error))
             {
                 AddMarkerError(children, position, marker, error);
-                position = _source.Length;
+                position = _limit;
                 break;
             }
 
@@ -175,7 +249,7 @@ internal sealed class JpegDocumentParser : IDisposable
             _diagnostics.Warning(
                 DiagnosticCodes.InvalidSignature,
                 "The JPEG stream contains no SOI marker.",
-                new SourceRange(start, _source.Length - start));
+                new SourceRange(start, _limit - start));
         }
 
         if (!seenEoi)
@@ -183,27 +257,10 @@ internal sealed class JpegDocumentParser : IDisposable
             _diagnostics.Warning(
                 DiagnosticCodes.TruncatedChild,
                 "The JPEG stream ended without an EOI marker.",
-                new SourceRange(_source.Length, 0));
+                new SourceRange(_limit, 0));
         }
 
-        if (seenEoi && position < _source.Length)
-        {
-            // Bytes after this EOI: another JPEG stream starts here only when an SOI follows, which
-            // the root loop detects by parsing it; otherwise the range is real trailing data.
-            if (!StartsAnotherStream(position))
-            {
-                AddUnparsed(
-                    children,
-                    position,
-                    _source.Length,
-                    "<trailing data>",
-                    DiagnosticCodes.TrailingData,
-                    $"{_source.Length - position} byte(s) follow the EOI marker.");
-                position = _source.Length;
-            }
-        }
-
-        return new JpegStream(start, position, endsAtEoi, children.ToImmutable());
+        return new JpegStream(start, position, endsAtEoi, gapBefore, children.ToImmutable());
     }
 
     /// <summary>
@@ -216,9 +273,9 @@ internal sealed class JpegDocumentParser : IDisposable
         Span<byte> window = stackalloc byte[512];
         var offset = position;
         var sawFill = false;
-        while (offset < _source.Length)
+        while (offset < _limit)
         {
-            var count = (int)Math.Min(window.Length, _source.Length - offset);
+            var count = (int)Math.Min(window.Length, _limit - offset);
             var read = SourceRead.ReadAtMost(_source, offset, window[..count]);
             if (read == 0)
             {
@@ -246,6 +303,104 @@ internal sealed class JpegDocumentParser : IDisposable
         return false;
     }
 
+    /// <summary>
+    /// Scans forward from <paramref name="start"/> for the next plausible JPEG stream start. Canon
+    /// cameras (and some other writers) leave unrelated filler bytes between a thumbnail's EOI and
+    /// the next SOI; the candidate must begin with SOI followed by a complete, known JPEG marker so
+    /// random FF D8 bytes inside the filler are not mistaken for a stream.
+    /// </summary>
+    private long FindNextStreamStart(long start)
+    {
+        if (start >= _limit)
+        {
+            return -1;
+        }
+
+        var buffer = ArrayPool<byte>.Shared.Rent(ScanBufferSize);
+        try
+        {
+            var position = start;
+            while (position < _limit)
+            {
+                _context.ThrowIfCancellationRequested();
+                if (_reportProgress)
+                {
+                    _context.ReportProgress("JPEG stream scan", position, _limit);
+                }
+
+                var count = (int)Math.Min(buffer.Length, _limit - position);
+                var read = SourceRead.ReadAtMost(_source, position, buffer.AsSpan(0, count));
+                if (read <= 1)
+                {
+                    return -1;
+                }
+
+                var span = buffer.AsSpan(0, read);
+                for (var index = 0; index + 1 < read; index++)
+                {
+                    if (span[index] != JpegConstants.MarkerPrefix || span[index + 1] != JpegConstants.Soi)
+                    {
+                        continue;
+                    }
+
+                    var candidate = position + index;
+                    if (IsPlausibleStreamStart(candidate))
+                    {
+                        return candidate;
+                    }
+                }
+
+                // Overlap one byte so an FF D8 pair split across windows is still found.
+                position += read - 1;
+            }
+
+            return -1;
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
+    }
+
+    private bool IsPlausibleStreamStart(long offset)
+    {
+        if (offset + 4 > _limit)
+        {
+            return false;
+        }
+
+        Span<byte> prefix = stackalloc byte[2];
+        if (SourceRead.ReadAtMost(_source, offset, prefix) < 2
+            || prefix[0] != JpegConstants.MarkerPrefix
+            || prefix[1] != JpegConstants.Soi)
+        {
+            return false;
+        }
+
+        if (!JpegMarker.TryRead(_source, offset + 2, _limit, out var next, out _) || !next.IsComplete)
+        {
+            return false;
+        }
+
+        return next.Code != JpegConstants.Soi
+            && (JpegConstants.IsKnown(next.Code) || JpegConstants.IsApplication(next.Code));
+    }
+
+    private void AddGap(ImmutableArray<FormatNode>.Builder children, SourceRange gap)
+    {
+        children.Add(new FormatNode(
+            "<unparsed data>",
+            NodeKind.Unparsed,
+            gap,
+            gap));
+        _diagnostics.Warning(
+            DiagnosticCodes.TrailingData,
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"{gap.Length} byte(s) between the EOI marker and the next SOI marker."),
+            gap);
+    }
+
     private void AddMarkerError(
         ImmutableArray<FormatNode>.Builder children,
         long position,
@@ -255,7 +410,7 @@ internal sealed class JpegDocumentParser : IDisposable
         var start = error is JpegMarkerError.NotMarker or JpegMarkerError.FillOnly or JpegMarkerError.StuffedByte
             ? position
             : marker.Start;
-        var end = _source.Length;
+        var end = _limit;
         var (code, message) = error switch
         {
             JpegMarkerError.NotMarker =>
@@ -282,15 +437,19 @@ internal sealed class JpegDocumentParser : IDisposable
         {
             var position = start;
             var candidate = -1L;
-            while (position < _source.Length)
+            while (position < _limit)
             {
                 _context.ThrowIfCancellationRequested();
-                _context.ReportProgress("JPEG scan", position, _source.Length);
-                var count = (int)Math.Min(buffer.Length, _source.Length - position);
+                if (_reportProgress)
+                {
+                    _context.ReportProgress("JPEG scan", position, _limit);
+                }
+
+                var count = (int)Math.Min(buffer.Length, _limit - position);
                 var read = SourceRead.ReadAtMost(_source, position, buffer.AsSpan(0, count));
                 if (read <= 0)
                 {
-                    return _source.Length;
+                    return _limit;
                 }
 
                 var span = buffer.AsSpan(0, read);
@@ -335,7 +494,7 @@ internal sealed class JpegDocumentParser : IDisposable
                 position += read;
             }
 
-            return _source.Length;
+            return _limit;
         }
         finally
         {
@@ -407,5 +566,6 @@ internal sealed class JpegDocumentParser : IDisposable
         long Start,
         long End,
         bool EndsAtEoi,
+        SourceRange? GapBefore,
         ImmutableArray<FormatNode> Children);
 }

@@ -17,6 +17,7 @@ internal sealed class RiffDocumentParser
     private readonly DiagnosticBag _diagnostics;
     private Endian _endian = Endian.Little;
     private RiffDs64Info? _ds64;
+    private bool _reportProgress = true;
 
     public RiffDocumentParser(ParseContext context)
     {
@@ -28,7 +29,8 @@ internal sealed class RiffDocumentParser
 
     public FormatNode Parse()
     {
-        _endian = DetectRootEndian();
+        _reportProgress = true;
+        _endian = DetectRootEndian(0, _source.Length);
         var fileRange = new SourceRange(0, _source.Length);
         var children = ParseRange(0, _source.Length, _endian, parentType: null, isTopLevel: true);
         return new FormatNode(
@@ -41,9 +43,22 @@ internal sealed class RiffDocumentParser
             "riff-root");
     }
 
-    private Endian DetectRootEndian()
+    /// <summary>
+    /// Parses one RIFF/RIFX stream embedded inside another container (for example a Wwise BNK
+    /// DATA chunk) without wrapping it in the synthetic document root. Offsets stay absolute.
+    /// </summary>
+    internal static ImmutableArray<FormatNode> ParseEmbedded(ParseContext context, SourceRange range)
     {
-        if (!RiffRead.TryReadChunkHeader(_source, 0, _source.Length, Endian.Little, out var id, out _))
+        ArgumentNullException.ThrowIfNull(context);
+        var parser = new RiffDocumentParser(context);
+        parser._reportProgress = false;
+        parser._endian = parser.DetectRootEndian(range.Offset, range.End);
+        return parser.ParseRange(range.Offset, range.End, parser._endian, parentType: null, isTopLevel: true);
+    }
+
+    private Endian DetectRootEndian(long offset, long limit)
+    {
+        if (!RiffRead.TryReadChunkHeader(_source, offset, limit, Endian.Little, out var id, out _))
         {
             return Endian.Little;
         }
@@ -59,7 +74,10 @@ internal sealed class RiffDocumentParser
         while (position < end)
         {
             _context.ThrowIfCancellationRequested();
-            _context.ReportProgress("RIFF", position, _source.Length);
+            if (_reportProgress)
+            {
+                _context.ReportProgress("RIFF", position, _source.Length);
+            }
 
             if (end - position < 8)
             {

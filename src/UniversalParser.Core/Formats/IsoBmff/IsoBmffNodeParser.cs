@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using UniversalParser.Core.Formats.Jpeg;
 using UniversalParser.Core.Model;
 using UniversalParser.Core.Parsing;
 
@@ -39,6 +40,11 @@ internal static class IsoBmffNodeParser
         if (node.StableId == "isobmff-root")
         {
             return ParseRoot(node);
+        }
+
+        if (node.StableId?.StartsWith("jpeg:", StringComparison.Ordinal) == true)
+        {
+            return JpegNodeParser.Parse(context, node);
         }
 
         if (node.Name.StartsWith('<'))

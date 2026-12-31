@@ -28,6 +28,8 @@ internal static class ContainerBoxes
         ["mfra"] = "MovieFragmentRandomAccess 'mfra'",
         ["meta"] = "Metadata 'meta'",
         ["udta"] = "UserData 'udta'",
+        ["CNTH"] = "(Canon)Thumbnail 'CNTH'",
+        ["CNDA"] = "(Canon)ThumbnailImage 'CNDA'",
         ["ilst"] = "ItemList 'ilst'",
         ["ipro"] = "ItemProtection 'ipro'",
         ["sinf"] = "ProtectionSchemeInfo 'sinf'",
