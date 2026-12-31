@@ -1,6 +1,6 @@
 # 00 — 上下文恢复摘要
 
-> 适用版本 2026-12-31（v1.5.0，本地）。
+> 适用版本 2027-01-01（v1.5.0）。
 
 ## 1. 项目是什么
 
@@ -51,7 +51,7 @@ Blu-ray `MPLS`/`CLPI`、Raw。
   （D-065：头/sample header/extra chunks/名称表/数据范围）与 Windows MiniDump 解析
   （D-066：MDMP 头、流目录、线程/模块/内存/异常/系统信息等常见流）；同时包含 Canon MOV `CNCV`/`CNDM`/`CNTH`
   （`CNDA` 内嵌 JPEG/EXIF 缩略图，D-059）与 JPEG 多流间无关字节识别（D-060）；
-  已于 2026-12-31 正式发布（源码提交、`v1.5.0` 标签与 GitHub Release）。
+  已于 2027-01-01 正式发布（源码提交、`v1.5.0` 标签与 GitHub Release）。
 - 发布物：`dist/UniversalParser_1.5.0.exe`（win-x64 单文件 framework-dependent）+
   `universalparser.limits.example.json`；需要 .NET 10 Desktop Runtime (x64)。
 - `dotnet build` 0 warning / 0 error（`AnalysisLevel=latest-all`）；
@@ -81,6 +81,6 @@ Blu-ray `MPLS`/`CLPI`、Raw。
 | 日期 | 变更 |
 |---|---|
 | 2026-12-29 | v1.4.0 发布：Blu-ray `MPLS`/`CLPI`、探测重排、ID3 标签兜底；记录见 `archive/release-1.4.0.md` |
-| 2026-12-31 | v1.5.0 发布：ISOBMFF 新增 Canon `CNCV`/`CNDM`/`CNTH`（`CNDA` 复用 JPEG/EXIF 解析，CNTH 尾部 padding/未知区显式节点）；JPEG 多流支持 EOI 与下一 SOI 之间夹带无关数据（显式 `<unparsed data>` + `TRAILING_DATA` 警告）；新增 Wwise SoundBank（BNK）解析（D-061：BKHD/DIDX/DATA/HIRC、DATA 媒体按 DIDX 范围复用 RIFF 解析、间隙显式节点、HIRC 对象头）；真实样本 648 个 BNK、439 个 PCK、376 个 IVF、12 个 FSB5 与 3 个 DMP 树校验零错误；GIF 内存构造回归；文档同步；76 passed |
+| 2027-01-01 | v1.5.0 发布：ISOBMFF 新增 Canon `CNCV`/`CNDM`/`CNTH`（`CNDA` 复用 JPEG/EXIF 解析，CNTH 尾部 padding/未知区显式节点）；JPEG 多流支持 EOI 与下一 SOI 之间夹带无关数据（显式 `<unparsed data>` + `TRAILING_DATA` 警告）；新增 Wwise SoundBank（BNK）解析（D-061：BKHD/DIDX/DATA/HIRC、DATA 媒体按 DIDX 范围复用 RIFF 解析、间隙显式节点、HIRC 对象头）；真实样本 648 个 BNK、439 个 PCK、376 个 IVF、12 个 FSB5 与 3 个 DMP 树校验零错误；GIF 内存构造回归；文档同步；76 passed |
 
 更早历史见 `05-implementation-history.md` 与 `archive/`。

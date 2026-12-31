@@ -15,7 +15,7 @@
 | v1.2.1 | 2026-12-23 | ISOBMFF Nero 章节列表 `chpl` |
 | v1.3.0 | 2026-12-27 | JPEG 多流容器、`JP`/`MPF` APPn 分派、共享 JUMBF/CBOR |
 | v1.4.0 | 2026-12-29 | Blu-ray `MPLS`/`CLPI`；探测优先级重排；合法 ID3 标签兜底 |
-| v1.5.0 | 2026-12-31 | Canon MOV `CNCV`/`CNDM`/`CNTH`（`CNDA` JPEG/EXIF 缩略图）；JPEG 多流间无关字节识别；Wwise SoundBank（BNK）解析；Wwise File Package（PCK）解析（嵌套 BNK/RIFF）；GIF 解析；IVF 视频容器解析；FMOD FSB5 解析；Windows MiniDump 解析；文档压缩（正式发布） |
+| v1.5.0 | 2027-01-01 | Canon MOV `CNCV`/`CNDM`/`CNTH`（`CNDA` JPEG/EXIF 缩略图）；JPEG 多流间无关字节识别；Wwise SoundBank（BNK）解析；Wwise File Package（PCK）解析（嵌套 BNK/RIFF）；GIF 解析；IVF 视频容器解析；FMOD FSB5 解析；Windows MiniDump 解析；文档压缩（正式发布） |
 
 当前 `dotnet test`：**76 passed**（`chpl` 6 + JPEG 容器 13 + Canon 1 + Blu-ray 8 + BNK 8 + PCK 5 + GIF 5 + IVF 5 + FSB5 5 + MDMP 5 + 探测 15）。
 测试只保留当前任务相关回归，全部使用内存构造样本。

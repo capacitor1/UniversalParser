@@ -149,7 +149,7 @@ fixtures/                   临时真实样本（验证后删除，自动化测�
 | 1.2.1 | 2026-12-23 | ISOBMFF Nero `chpl` 章节列表 |
 | 1.3.0 | 2026-12-27 | JPEG 多流容器、`MPF`/`JP` APPn、共享 JUMBF/CBOR |
 | 1.4.0 | 2026-12-29 | Blu-ray `MPLS`/`CLPI`；探测优先级重排；ID3 标签兜底 |
-| 1.5.0 | 2026-12-31 | Canon `CNCV`/`CNDM`/`CNTH`（`CNDA` JPEG/EXIF 缩略图）；JPEG 多流间无关字节显式识别；Wwise SoundBank（BNK）解析（内嵌 RIFF、HIRC 对象头）；Wwise File Package（PCK）解析（嵌套 BNK/RIFF）；GIF 解析；IVF 解析；FSB5 解析；Windows MiniDump（MDMP）解析；文档压缩同步 |
+| 1.5.0 | 2027-01-01 | Canon `CNCV`/`CNDM`/`CNTH`（`CNDA` JPEG/EXIF 缩略图）；JPEG 多流间无关字节显式识别；Wwise SoundBank（BNK）解析（内嵌 RIFF、HIRC 对象头）；Wwise File Package（PCK）解析（嵌套 BNK/RIFF）；GIF 解析；IVF 解析；FSB5 解析；Windows MiniDump（MDMP）解析；文档压缩同步 |
 
 ## 许可证
 

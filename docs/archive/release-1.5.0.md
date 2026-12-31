@@ -1,6 +1,6 @@
 # UniversalParser v1.5.0 发布记录
 
-> 日期：2026-12-31 · 类型：正式发布（源码提交 + `v1.5.0` 标签 + GitHub Release）
+> 日期：2027-01-01 · 类型：正式发布（源码提交 + `v1.5.0` 标签 + GitHub Release）
 
 ## 产物
 
@@ -131,3 +131,15 @@ Copy-Item universalparser.limits.example.json dist/
   Blu-ray 8 + BNK 8 + PCK 5 + GIF 5 + IVF 5 + FSB5 5 + MDMP 5 + 探测 15）。
 - `dotnet format UniversalParser.sln --verify-no-changes`：通过。
 - 真实样本：22 个 MOV + 13 个 JPG + 648 个 BNK + 439 个 PCK + 376 个 IVF + 12 个 FSB5 + 3 个 DMP 树校验零错误；GIF 以内存构造样本回归。
+
+## GitHub 发布（2027-01-01）
+
+- 源码提交 [`819add2`](https://github.com/capacitor1/UniversalParser/commit/819add2ab99bfb9c2cd9ab4e991bfd3f134f5866)
+  已推送到 `main`；`v1.5.0` 标签（annotated）指向该提交。
+- [UniversalParser v1.5.0 Release](https://github.com/capacitor1/UniversalParser/releases/tag/v1.5.0)
+  已正式发布（非 draft、非 prerelease）。
+- 两个附件重新下载核对，大小与 SHA-256 均与本地 `dist/` 一致：
+  - `UniversalParser_1.5.0.exe`：1,961,631 bytes，
+    SHA-256 `46A89DF38611EAED4ABE6F834F49BC0F3FCF138FEEC622B1DEA7155DA8807700`；
+  - `universalparser.limits.example.json`：87 bytes，
+    SHA-256 `4AFC50ED862B83F07EE387F249BBC00078984B246C597221A2D464FD8FAD8D61`。
